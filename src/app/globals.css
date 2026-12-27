@@ -484,6 +484,13 @@ textarea.design-brief-input {
   display: none;
 }
 
+/* Reserve room for commands before long titles grow to their full width. */
+@media (min-width: 1024px) {
+  .workbench-document-title {
+    flex: 1 1 160px;
+  }
+}
+
 @container (max-width: 76rem) {
   .workbench-history .workbench-command {
     width: 36px;

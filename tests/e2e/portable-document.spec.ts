@@ -252,7 +252,12 @@ test("dark narrow preview fits the existing sheet and guarded drag cannot replac
 test("downloads readable Markdown from committed state without editing the workspace", async ({ page }) => {
   await openSource(page);
   const beforeStorage = await page.evaluate(() => localStorage.getItem("architekt:architecture-editor"));
-  const beforeViewport = await page.locator(".react-flow__viewport").getAttribute("style");
+  // This two-node fixture starts with an automatic Fit after node measurement.
+  const viewport = page.locator(".react-flow__viewport");
+  await expect.poll(() => viewport.evaluate((element) =>
+    new DOMMatrixReadOnly(getComputedStyle(element).transform).isIdentity,
+  )).toBe(false);
+  const beforeViewport = await viewport.getAttribute("style");
   await page.evaluate(() => {
     const original = URL.createObjectURL.bind(URL);
     URL.createObjectURL = (blob) => {
