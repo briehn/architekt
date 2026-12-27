@@ -2,15 +2,15 @@
 
 [**Open the live workbench**](https://architekt-theta.vercel.app/) · [Sample architecture JSON](docs/demo/url-shortener.architekt.json)
 
-The live link opens the published manual editor. This checkout includes the local Switchboard candidate. On a first visit, choose **Explore an example** or **Start blank**. A saved document opens directly, including an empty one.
+Architekt is a system-design workbench for drawing software architectures, inspecting how components connect and recording design decisions. Try **Explore an example** to follow a short link from the browser to the service that resolves it, or **Start blank** to build your own. A saved workspace opens directly, even if it’s empty.
 
 The public editor needs no account, invite or key. It saves to this browser on this site. Export JSON to keep a backup or move to another device. Generate, Voice Transcription and Grounded Review are disabled in the public demo.
 
-Architekt is a personal software-engineering project I built to explore how a system-design workbench can combine structured modeling, deterministic analysis, and grounded AI reasoning.
+[Walk through the first minute](docs/demo/demo-script.md#public-editor-walkthrough) · [See the exported diagram](docs/screenshots/portable-diagram.png)
 
-Published workbench before Switchboard
+Select **Link Service** to inspect its incoming request, lookup dependencies and reporting queue.
 
-![Architekt Workbench showing a URL shortener, Click analytics boundary, and saved Design Brief](docs/screenshots/workbench.png)
+![Switchboard with Link Service selected, four directed connections in the inspector and a separate Click analytics boundary](docs/screenshots/workbench.png)
 
 ## Run locally
 
@@ -31,7 +31,7 @@ System design is often captured in static diagrams or discussed in free-form AI 
 3. **Inspect the model.** Analysis computes structural and semantic observations locally. It can identify disconnected components and cycles without changing the architecture.
 4. **Take the work elsewhere.** Export editable V5 JSON, readable Markdown or a complete-diagram PNG. JSON import previews the replacement and lets you undo it.
 
-**Examples** opens a temporary copy of the [URL shortener](docs/demo/url-shortener.architekt.json). Predict whether a redirect should wait for click reporting, inspect the lookup and reporting branches, remove the reporting link and Undo. Dismiss the guide at any time. The document title opens the Design Brief and export actions. Export practice edits before returning or reloading. To continue in your saved workspace, return and import the JSON through the usual replacement preview. The original [Markdown](docs/demo/url-shortener.md) and [PNG](docs/screenshots/portable-diagram.png) illustrate the document formats.
+**Examples** opens a temporary copy of the [URL shortener](docs/demo/url-shortener.architekt.json). Predict whether a redirect should wait for click reporting, inspect the lookup and reporting branches, remove the reporting link and Undo. Dismiss the guide at any time. The document title opens the Design Brief and export actions. Export practice edits before returning or reloading. To continue in your saved workspace, return and import the JSON through the usual replacement preview. The example’s [Markdown](docs/demo/url-shortener.md) and [PNG](docs/screenshots/portable-diagram.png) illustrate the document formats.
 
 ## Engineering highlights
 
@@ -50,22 +50,22 @@ I used **TypeScript, Next.js 16, React 19, React Flow, Dagre, and Tailwind CSS 4
 
 ## Validation and evaluation
 
-The public release was checked anonymously in Windows Chrome, Edge and Brave. Checks covered manual edits, boundaries, layout, history, the Brief, Analysis, refresh and actual JSON, Markdown and PNG downloads, including reimport of the downloaded JSON. Targeted browser checks also covered local recovery, keyboard focus, rename contrast and narrow viewports in both themes.
+Automated checks ran on protected Preview, staged Production and the anonymous [public release](https://architekt-theta.vercel.app/). All 54 selected Chrome tests passed on each origin without retries. They covered guided practice, editing, recovery, keyboard and touch interactions, responsive layouts, security headers and actual JSON, Markdown and PNG downloads. Reimport restored the exported document. Edge also reopened a V5 document saved by the previous release and preserved it through a practice session.
 
-[Release CI](https://github.com/briehn/architekt/actions/runs/52074099533) passed both dependency audits, type checking, zero-warning lint, 1,218 unit tests, the production build and 75 browser tests. CI used mocked providers and skipped live Redis. The downloaded JSON round trip preserved the document. Earlier live AI evaluations and physical microphone checks were separate from this release. Funded access still needs disposable Redis tests and production verification.
+[Release CI](https://github.com/briehn/architekt/actions/runs/52093741213) passed both dependency audits, type checking, zero-warning lint, 1,303 unit tests, the production build and 89 browser tests. CI used mocked providers and skipped the isolated Redis fixture. Earlier live AI evaluations and physical microphone checks were separate from this release.
 
 The dated [generation](docs/evaluations/ai-generation-2026-10-01.md), [Grounded Review](docs/evaluations/grounded-review-2026-10-11.md), [Voice](docs/evaluations/voice-to-architecture-2026-10-03.md), and [Portable Documents](docs/evaluations/portable-documents-2026-10-04.md) reports record the prompts, browser checks, limitations, and model decisions.
 
 ## Demo artifacts
 
-Try the [public editor walkthrough](docs/demo/demo-script.md#public-editor-walkthrough) with the [editable URL-shortener JSON](docs/demo/url-shortener.architekt.json), its [readable Markdown](docs/demo/url-shortener.md) and this diagram exported by the application:
+Try the [public editor walkthrough](docs/demo/demo-script.md#public-editor-walkthrough) with the [editable URL-shortener JSON](docs/demo/url-shortener.architekt.json) and its [readable Markdown](docs/demo/url-shortener.md). The PNG below comes from the live editor. It uses a light background and spells out every relationship type at any editor zoom.
 
 ![Complete URL-shortener diagram exported from Architekt](docs/screenshots/portable-diagram.png)
 
 ## Current status and limits
 
-The local M1B implementation builds on merged R2A. The public release still serves the earlier manual editor. Its mobile Fit issue can require a second Fit after opening a panel. The local command reads the visible pane directly. Traffic simulation remains future work.
+Switchboard and the R2A response headers are live. Analysis examines the modeled structure. Request tracing, workload modeling and traffic simulation remain future work. Dense drawings can have crossings, obscured lines and small labels at overview zoom. Use **Structure** and **Focus** to inspect a connection.
 
-The Design Brief is user-authored context, not verified architecture fact, and Grounded Review is advisory rather than a correctness verdict. Dense diagrams can be hard to read. Voice v1 is verified for English with a physical microphone on Windows desktop Chrome, Edge, and Brave; mobile microphone behavior, Safari, Firefox, macOS, multilingual transcription, and actual screen-reader speech remain unverified.
+The Windows Brave smoke check downloaded the PNG, but a solid white canvas did not return exact white for every pixel. Pixel equality is unverified in Brave. Browser automation and touch emulation leave human usability, physical mobile devices and screen-reader speech untested in this release.
 
 For deeper context, see the [product decisions](PRODUCT.md), [interaction design](DESIGN.md), [architecture notes](ARCHITECTURE.md), and [evaluation reports](docs/evaluations/).
