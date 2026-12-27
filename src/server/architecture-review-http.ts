@@ -87,10 +87,13 @@ export async function handleArchitectureReviewPost(
   const admission = await admitPaidAi(request, runtime, "review");
   if (admission instanceof Response) return admission;
   try {
-    const outcome = await withPaidAiReservation(request, runtime, admission, async () => {
+    const outcome = await withPaidAiReservation(request, runtime, admission, async (invoke) => {
       if (request.signal.aborted) return { canceled: true as const };
       const provider = createProvider();
-      return provider ? { result: await reviewPreparedArchitecture(prepared.snapshot, index, provider, request.signal) } : { unavailable: true as const };
+      if (!provider) return { unavailable: true as const };
+      return { result: await reviewPreparedArchitecture(prepared.snapshot, index, {
+        review: (catalog, signal) => invoke(() => provider.review(catalog, signal)),
+      }, request.signal) };
     });
     if (outcome.canceled || request.signal.aborted || "canceled" in outcome.value) return errorResponse("review-canceled");
     if ("unavailable" in outcome.value) return errorResponse("configuration-unavailable");

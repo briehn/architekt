@@ -1,4 +1,5 @@
 import "server-only";
+import { isBillingDenial, runOpenAIRequest, classifyOpenAIError, terminalResponse } from "./openai-execution";
 
 import OpenAI, { type ClientOptions } from "openai";
 import type { Response, ResponseCreateParamsNonStreaming } from "openai/resources/responses/responses";
@@ -30,7 +31,7 @@ function normalizeError(error: unknown): ArchitectureGenerationProviderResult {
   if (error instanceof OpenAI.APIConnectionTimeoutError) return failed("generation-timeout");
   if (error instanceof OpenAI.APIConnectionError) return failed("provider-unavailable");
   if (error instanceof OpenAI.APIError) {
-    if (["insufficient_quota", "billing_hard_limit_reached", "billing_not_active"].includes(error.code ?? "")) {
+    if (isBillingDenial(error.code)) {
       return failed("configuration-unavailable");
     }
     if (error.status === 401 || error.status === 403 || error.status === 404 || error.status === 400) {
@@ -58,57 +59,60 @@ export function createOpenAIArchitectureProvider(
   });
   return {
     async generate(request, signal) {
-      // The SDK fetch timeout ends at response headers. Keep a deadline alive
-      // through body consumption as well, and abort the underlying request.
-      const deadline = new AbortController();
-      const timer = setTimeout(() => deadline.abort(), ARCHITECTURE_GENERATION_TIMEOUT_MS);
-      const onAbort = () => deadline.abort();
-      signal?.addEventListener("abort", onAbort, { once: true });
-      if (signal?.aborted) deadline.abort();
+      if (signal?.aborted) return failed("generation-timeout");
       try {
-        const response = await client.responses.create({
-          model: config.model,
-          store: false,
-          instructions: architectureGenerationInstructions,
-          input: [{ role: "user", content: request.prompt }],
-          reasoning: { effort: ARCHITECTURE_GENERATION_REASONING_EFFORT },
-          max_output_tokens: ARCHITECTURE_GENERATION_MAX_OUTPUT_TOKENS,
-          text: { format: { type: "json_schema", name: "architecture_proposal", strict: true, schema: architectureProposalSchema } },
-        }, { signal: deadline.signal });
-        const messages = response.output.filter((entry) => entry.type === "message");
-        if (messages.some((message) => message.content.some((part) => part.type === "refusal"))) {
-          return failed("generation-refused");
-        }
-        if (response.status === "incomplete") return failed("generation-incomplete");
-        if (response.error) {
-          switch (response.error.code) {
-            case "rate_limit_exceeded": return failed("generation-rate-limited");
-            case "server_error": return failed("provider-unavailable");
-            case "invalid_prompt":
-            case "bio_policy":
-            case "misalignment_policy_violation": return failed("generation-refused");
-            default: return failed("generation-failed");
-          }
-        }
-        if (response.status === "failed") return failed("generation-failed");
-        if (response.status !== "completed") return failed("generation-incomplete");
-        if (messages.some((message) => message.status !== "completed")) return failed("generation-incomplete");
-        const texts = messages.flatMap((message) => message.content.filter((part) => part.type === "output_text"));
-        if (texts.length === 0 || !texts[0].text.trim()) return failed("generation-incomplete");
-        if (texts.length !== 1) return failed("invalid-generation");
+        const response = await runOpenAIRequest(signal, ARCHITECTURE_GENERATION_TIMEOUT_MS, (sdkSignal) =>
+          client.responses.create({
+            model: config.model,
+            store: false,
+            instructions: architectureGenerationInstructions,
+            input: [{ role: "user", content: request.prompt }],
+            reasoning: { effort: ARCHITECTURE_GENERATION_REASONING_EFFORT },
+            max_output_tokens: ARCHITECTURE_GENERATION_MAX_OUTPUT_TOKENS,
+            text: { format: { type: "json_schema", name: "architecture_proposal", strict: true, schema: architectureProposalSchema } },
+          }, { signal: sdkSignal }));
+        if (!terminalResponse(response.status)) return failed("generation-incomplete");
         try {
-          const output: unknown = JSON.parse(texts[0].text);
-          return { ok: true, output };
+          return parseTerminalResponse(response);
         } catch {
-          return failed("invalid-generation");
+          return { ok: false, type: "invalid-generation", execution: "completed" };
         }
       } catch (error) {
-        if (deadline.signal.aborted) return failed("generation-timeout");
-        return normalizeError(error);
-      } finally {
-        clearTimeout(timer);
-        signal?.removeEventListener("abort", onAbort);
+        if (signal?.aborted) return failed("generation-timeout");
+        return classifyOpenAIError(error, normalizeError(error));
       }
     },
   };
+}
+
+function parseTerminalResponse(response: Awaited<ReturnType<ArchitectureResponsesClient["responses"]["create"]>>): ArchitectureGenerationProviderResult {
+  const failure = (type: Extract<ArchitectureGenerationProviderResult, { ok: false }>["type"]): ArchitectureGenerationProviderResult =>
+    ({ ok: false, type, execution: "completed" });
+  const messages = response.output.filter((entry) => entry.type === "message");
+  if (messages.some((message) => message.content.some((part) => part.type === "refusal"))) {
+    return failure("generation-refused");
+  }
+  if (response.status === "incomplete") return failure("generation-incomplete");
+  if (response.error) {
+    switch (response.error.code) {
+      case "rate_limit_exceeded": return failure("generation-rate-limited");
+      case "server_error": return failure("provider-unavailable");
+      case "invalid_prompt":
+      case "bio_policy":
+      case "misalignment_policy_violation": return failure("generation-refused");
+      default: return failure("generation-failed");
+    }
+  }
+  if (response.status === "failed") return failure("generation-failed");
+  if (response.status !== "completed") return failure("generation-incomplete");
+  if (messages.some((message) => message.status !== "completed")) return failure("generation-incomplete");
+  const texts = messages.flatMap((message) => message.content.filter((part) => part.type === "output_text"));
+  if (texts.length === 0 || !texts[0].text.trim()) return failure("generation-incomplete");
+  if (texts.length !== 1) return failure("invalid-generation");
+  try {
+    const output: unknown = JSON.parse(texts[0].text);
+    return { ok: true, output };
+  } catch {
+    return failure("invalid-generation");
+  }
 }

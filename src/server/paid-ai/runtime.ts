@@ -22,7 +22,7 @@ export function loadPaidAiRuntime(env: Readonly<Record<string, string | undefine
   const policy = parsePaidAiPolicyOverride(env.ARCHITEKT_PAID_AI_POLICY_JSON);
   // The approved deployment target is Vercel; another production host needs its own trusted-IP/cookie decision.
   if (env.NODE_ENV === "production" && env.VERCEL !== "1") return;
-  if (!endpoint || !token || !credentialSecret || !ipSecret || !/^[a-fA-F0-9]{64}$/.test(credentialSecret) ||
+  if (!endpoint || !token?.trim() || !credentialSecret || !ipSecret || ipSecret === credentialSecret || !/^[a-fA-F0-9]{64}$/.test(credentialSecret) ||
     !/^[a-fA-F0-9]{64}$/.test(ipSecret) || !/^[a-z0-9:_-]{1,64}$/.test(baseNamespace) || !policy) return;
   const deployment = env.VERCEL === "1" ? env.VERCEL_ENV === "production" ? "production" :
     env.VERCEL_ENV === "preview" ? "preview" : undefined : "development";

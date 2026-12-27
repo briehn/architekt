@@ -117,7 +117,7 @@ describe("OpenAI grounded review adapter", () => {
     [response({ status: "failed", error: null }), "review-failed"],
   ] as const)("maps output condition %# safely", async (sdkResponse, type) => {
     const { provider } = setup(sdkResponse);
-    expect(await provider.review(catalog, new AbortController().signal)).toEqual({ ok: false, type });
+    expect(await provider.review(catalog, new AbortController().signal)).toEqual({ ok: false, type, execution: "completed" });
   });
 
   it.each([
@@ -131,7 +131,8 @@ describe("OpenAI grounded review adapter", () => {
   ] as const)("maps recognized SDK error %#", async (error, type) => {
     const { create, provider } = setup();
     create.mockRejectedValue(error);
-    expect(await provider.review(catalog, new AbortController().signal)).toEqual({ ok: false, type });
+    expect(await provider.review(catalog, new AbortController().signal)).toEqual({ ok: false, type,
+      ...(error instanceof OpenAI.APIError && [400, 401, 403, 404, 429].includes(error.status ?? 0) ? { execution: "rejected" } : {}) });
   });
 
   it("does not hide an unexpected SDK programming error internally", async () => {

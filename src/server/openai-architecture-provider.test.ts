@@ -98,7 +98,8 @@ describe("OpenAI architecture provider", () => {
     [response({ status: "failed", error: { code: "data_residency_mismatch", message: "private" } }), "generation-failed"],
   ] as const)("normalizes output case %#", async (result, type) => {
     const { provider, create } = setup(result);
-    expect(await provider.generate({ prompt: "System" })).toEqual({ ok: false, type });
+    expect(await provider.generate({ prompt: "System" })).toEqual({ ok: false, type,
+      ...(result.status === "in_progress" ? {} : { execution: "completed" }) });
     expect(create).toHaveBeenCalledTimes(1);
   });
 
@@ -115,7 +116,8 @@ describe("OpenAI architecture provider", () => {
   ] as const)("normalizes SDK error %# without retries", async (error, type) => {
     const { provider, create } = setup();
     create.mockRejectedValue(error);
-    expect(await provider.generate({ prompt: "System" })).toEqual({ ok: false, type });
+    expect(await provider.generate({ prompt: "System" })).toEqual({ ok: false, type,
+      ...(error instanceof OpenAI.APIError && [400, 401, 403, 404, 429].includes(error.status ?? 0) ? { execution: "rejected" } : {}) });
     expect(create).toHaveBeenCalledTimes(1);
   });
 });

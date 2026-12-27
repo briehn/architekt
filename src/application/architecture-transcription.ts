@@ -1,3 +1,5 @@
+import type { ProviderResult } from "./provider-result";
+
 // A transcript is an input draft, not architecture or document state.
 export const ARCHITECTURE_TRANSCRIPTION_AUDIO_LIMIT_BYTES = 3 * 1024 * 1024;
 export const ARCHITECTURE_TRANSCRIPTION_TEXT_LIMIT = 20_000;
@@ -38,10 +40,8 @@ export type ArchitectureTranscriptionResult =
   | { ok: true; transcript: string }
   | { ok: false; error: ArchitectureTranscriptionFailure };
 
-export type ArchitectureTranscriptionProviderResult =
-  | { ok: true; output: unknown }
-  | { ok: false; type: Exclude<ArchitectureTranscriptionFailureType,
-    "unsupported-audio" | "audio-too-large" | "no-usable-transcript" | "invalid-transcription" | "invalid-request-origin"> };
+export type ArchitectureTranscriptionProviderResult = ProviderResult<Exclude<ArchitectureTranscriptionFailureType,
+    "unsupported-audio" | "audio-too-large" | "no-usable-transcript" | "invalid-transcription" | "invalid-request-origin">>;
 
 export interface ArchitectureTranscriptionProvider {
   transcribe(input: ArchitectureTranscriptionInput, signal: AbortSignal): Promise<ArchitectureTranscriptionProviderResult>;

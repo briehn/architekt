@@ -7,7 +7,7 @@
 
 ## Open gates
 
-* [ ] **R2A engineering.** Resolve ambiguous provider completion before enabling paid AI. Inject timeouts, connection failures and caller aborts across Generate, Transcribe and Review. Verify that unknown remote completion holds concurrency until expiry and known completion releases once. Check charged units, admission failures and browser security headers locally. Prepare the cost and isolation plan.
+* [ ] **R2A engineering acceptance.** Local candidate covers provider settlement, admission failures and response headers. Review the [settlement policy](docs/paid-ai-operator.md#settlement) and local verification before publication. Deployed headers, live Redis and paid calls remain R2B gates.
 * [ ] **R2B activation.** Separately approve infrastructure, credentials, spending and deployed acceptance. Keep the editor public and funded AI invite-only.
 * [ ] **M1 mobile Fit.** Open a panel on a narrow screen and immediately choose Fit before the canvas resize notification. The old height can leave content hidden. Repeating Fit after the panel opens restores visibility without changing the document. Fix this deterministically and add a regression test for the first Fit using visible bounds without moving the camera just because a panel opened.
 * [ ] **Workbench usability.** Guide beginners through a first useful edit, reveal advanced controls in context and refine the visual identity.

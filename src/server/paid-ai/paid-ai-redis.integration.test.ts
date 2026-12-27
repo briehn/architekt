@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { afterAll, describe, expect, it } from "vitest";
 import { createPaidAiAccess } from "./access.ts";
+import { credentialHash } from "./credentials.ts";
 import { DEFAULT_PAID_AI_POLICY, type PaidAiPolicy } from "./policy.ts";
 import { createPaidAiRedisStore, createUpstashRedisExecutor } from "./redis-store.ts";
 
@@ -84,6 +85,23 @@ realRedis("atomic paid-AI transitions on isolated real Redis", () => {
     expect((await admit(three.sessionCredential)).ok).toBe(true);
   }, 15_000);
 
+  it("retains the same grant and daily charges across TTL and a late duplicate release", async () => {
+    const fixture = make({ reservationLifetimeSeconds: 1, grantUnits: 16, globalUnitsPerUtcDay: 16 });
+    const one = await activate(fixture);
+    const two = await activate(fixture);
+    const admit = (sessionCredential: string) => fixture.access.admitPaidAiRequest({
+      sessionCredential, trustedClientIp: "203.0.113.9", workload: "review" });
+    const first = await admit(one.sessionCredential);
+    if (!first.ok) throw Error("Expected approval");
+    await fixture.access.settleReservation(first.reservation, "ambiguous");
+    await new Promise((resolve) => setTimeout(resolve, 1_100));
+    const replacement = await admit(one.sessionCredential);
+    if (!replacement.ok) throw Error("Expected TTL recovery");
+    expect(await fixture.store.release(first.reservation)).toBe("already-released");
+    expect((await fixture.store.operatorStatus("grant", one.issued.inviteId))[3]).toBe("16");
+    expect(await admit(two.sessionCredential)).toEqual({ ok: false, reason: "global-budget-exhausted" });
+  }, 15_000);
+
   it("atomically enforces rolling grant rate, grant allowance, and global daily allowance", async () => {
     const rate = make({ grantAdmissionsPerMinute: 1, globalAdmissionsPerMinute: 10,
       paidAdmissionsWindowSeconds: 1, grantConcurrent: 10, globalConcurrent: 10 });
@@ -146,6 +164,24 @@ realRedis("atomic paid-AI transitions on isolated real Redis", () => {
     await executor.eval("return redis.call('HSET', KEYS[1], 'used', 'not-a-number')", [grantKey], []);
     expect(await fixture.access.admitPaidAiRequest({ sessionCredential, trustedClientIp: "203.0.113.9", workload: "generate" })).toEqual({ ok: false, reason: "invalid-admission-state" });
     expect((await fixture.store.operatorStatus("grant", issued.inviteId))[3]).toBe("not-a-number");
+  }, 15_000);
+
+  it("trims expired rate members even when sustained traffic keeps the keys alive", async () => {
+    const fixture = make();
+    const ip = "203.0.113.9";
+    const hash = credentialHash("b".repeat(64), "ip", ip);
+    const prefix = fixture.namespace + ":paid-ai:v1:";
+    const issued = await fixture.access.issueInvite();
+    await fixture.store.setEnabled(true);
+    const keys = ["invite-ip:" + hash, "invite-global", "paid-ip:" + hash,
+      "rate-grant:" + issued.inviteId, "rate-global"].map((suffix) => prefix + suffix);
+    await executor.eval("for _,k in ipairs(KEYS) do redis.call('ZADD',k,1,'old'); redis.call('EXPIRE',k,600) end return 1", keys, []);
+    const session = await fixture.access.redeemInvite(issued.inviteCode, ip);
+    if (!session.ok) throw Error("Expected redemption");
+    expect((await fixture.access.admitPaidAiRequest({ sessionCredential: session.sessionCredential,
+      trustedClientIp: ip, workload: "generate" })).ok).toBe(true);
+    const counts = await executor.eval("local n={} for i,k in ipairs(KEYS) do n[i]=redis.call('ZCARD',k) end return n", keys, []);
+    expect(counts).toEqual([1, 1, 1, 1, 1]);
   }, 15_000);
 
   it("bounds invite and paid-route attempts and restores rolling access after expiry", async () => {

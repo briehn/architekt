@@ -70,6 +70,8 @@ export function parsePaidAiPolicyOverride(raw: string | undefined): PaidAiPolicy
     if (entries.some(([key, value]) => !Object.hasOwn(DEFAULT_PAID_AI_POLICY, key) ||
       !Number.isSafeInteger(value) || (value as number) < 1 || (value as number) > 31_536_000)) return;
     const policy = { ...DEFAULT_PAID_AI_POLICY, ...input } as PaidAiPolicy;
+    // Cover the full route duration and bound recovery after a lost response.
+    if (policy.reservationLifetimeSeconds < 90 || policy.reservationLifetimeSeconds > 300) return;
     if (Math.max(policy.generateUnits, policy.transcriptionUnits, policy.reviewUnits) > policy.grantUnits ||
       policy.grantUnits > policy.globalUnitsPerUtcDay || policy.reservationLifetimeSeconds > policy.sessionLifetimeSeconds) return;
     return Object.freeze(policy);
