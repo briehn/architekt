@@ -1,21 +1,41 @@
 # Public demo deployment and operations
 
-This runbook covers the approved Vercel + Upstash-compatible Redis release target. It is an operator procedure, not evidence that the public release has passed acceptance. The current gate is tracked in [TODO.md](../TODO.md). The [paid-AI command reference](paid-ai-operator.md) describes each CLI action.
+The [live workbench](https://architekt-theta.vercel.app/) serves the manual editor. Preview and Production have no configured provider, Redis or paid-AI credentials. [Release status](../TODO.md) tracks the separate funded AI gate.
 
-## Candidate publication and the AI-disabled editor
+## R1 • Manual release procedure
 
-1. After separate publication approval, review the candidate diff and publish only the accepted files. Record the immutable commit and fresh CI run. Require passing checks through branch protection or restrict promotion to the reviewed, verified SHA. Check the production and development audits against that lockfile. Record a skipped Redis job explicitly.
-2. For R1, obtain deployment authorization and verify the target Vercel team, project, repository, production branch, origin and rollback destination before linking. Check inherited settings in both Preview and Production. Leave provider, Redis and paid-AI secrets absent in both environments. Do not provision a paid service for this release.
-3. Test Preview first, then the approved Production deployment. Use a fresh anonymous session at each direct HTTPS URL. Verify manual edits, reload, recovery, Undo, Fit, narrow screens, keyboard navigation, Analysis and actual JSON, Markdown and PNG downloads. Reimport JSON. Check that paid access is unavailable and no provider request occurs. Record browser, URL, deployment ID, SHA and sanitized results.
-4. Rehearse rollback to the previous verified AI-disabled deployment and repeat anonymous checks. For a first deployment with no safe predecessor, withhold promotion or remove public routing with authorization. Use the local [prepared walkthrough](demo/demo-script.md) as fallback. Hold release on data loss, unexpected access or failed recovery.
+Keep the Vercel project disconnected from Git and automatic production domain assignment off. A push to `master` runs CI. A release requires a separate manual promotion. Run CLI commands with the verified team and project selected. Stop on a target mismatch, failed check, unexpected credential, data loss or failed recovery.
 
-## R2 • Separately authorized paid AI
+1. **Pin the source.** Confirm release approval, the full remote `master` SHA, its reviewed tree and a successful push CI run for that SHA. Check the lockfile with both `npm audit --omit=dev` and `npm audit --include=dev`. Record any Redis skip. Inspect the current stable URL with `vercel inspect https://architekt-theta.vercel.app` and record its deployment ID and recovery eligibility before staging.
+2. **Check isolation.** Confirm Next.js at the project root, Node 22, `npm ci` and `npm run build`. Inspect inherited variables and run `vercel env ls --environment preview` and `vercel env ls --environment production`. Keep both environments free of AI and Redis settings. Use an empty directory outside the checkout and target the existing project explicitly. Linking can generate a local token file. Keep credentials outside the upload tree.
+3. **Review the upload.** Extract unchanged blobs from the pinned SHA for `package.json`, `package-lock.json`, `next.config.ts`, `tsconfig.json`, `postcss.config.mjs`, public assets and application source. Exclude tests, test support and fixtures. Review new paths. Compare every path and content hash in `vercel deploy --dry --json` to the reviewed files. Reject unexpected files. Keep a local manifest and record its digest with the SHA.
+4. **Verify Preview.** Deploy those files with `vercel deploy --environment preview --meta releaseSha=<sha> --meta releaseManifest=<digest>`. Check `vercel inspect <id> --logs` and the deployed source inventory. Treat the link as public. If anonymous verification requires a temporary [Preview domain exception](https://vercel.com/docs/deployment-protection/methods-to-bypass-deployment-protection/deployment-protection-exceptions), scope it to this verified URL and remove it immediately after testing. Recheck protection from a fresh session.
+5. **Stage and promote.** Use the identical manifest and metadata with `vercel deploy --prod --skip-domain`. Confirm the staged ID, SHA, file hashes, build logs and environment. Test the unique staged URL with authorized access where protected. Vercel's [staging guide](https://vercel.com/docs/deployments/promoting-a-deployment) explains why a generated team URL may already serve the staged build. Keep the stable domain on the known-good release. Promote only the verified staged ID with `vercel promote <id>`. Promoting a Preview directly triggers a rebuild.
+6. **Confirm routing.** Check `vercel promote status <project>`, the Current deployment and the stable URL with `vercel inspect`. Confirm they agree on the deployment ID. Leave Standard Protection on for previews and deployment URLs. Repeat anonymous acceptance on the stable HTTPS origin and record sanitized results.
 
-Keep funded AI disabled until the [reservation blocker](paid-ai-operator.md) is resolved and tested. The following steps apply only to this later gate.
+For an empty Vercel project the first deployment may require a production target. Protect **All Deployments** before staging with `--prod --skip-domain`. Verify that the stable URL cannot serve the app anonymously. Create and test a Preview from the same manifest, close its exception, then promote the staged ID under protection. Restore Standard Protection only after checking the alias and ID.
+
+### Anonymous acceptance and logs
+
+Use fresh browser contexts and sample data on each origin. Check editing, boundaries, layout, Fit with open panels, history, the Brief, Analysis, refresh, recovery, keyboard focus and both themes. Download JSON, Markdown and PNG. Reimport the downloaded JSON and compare the saved document. Check mobile Fit after the panel opens and separately exercise immediate Fit during resize.
+
+Expect HTTPS with a valid certificate, the workbench without sign-in and `GET /api/ai-access/status` returning `temporarily-unavailable` with `Cache-Control: no-store`. With no allowed origins configured, anonymous POSTs to Generate, Transcribe, Review, redeem and logout return 403 even from the site itself. Check missing, opaque and cross-site origins too. Verify no permissive CORS, session issuance, microphone access or paid calls.
+
+Use the project's Logs view or `vercel logs --deployment <id> --since 15m`. For route counts, use `vercel logs function-invocations --deployment <id> --since 15m --json --fields requestPath,httpStatus`. Keep request contents, credentials, cookies and personal identifiers out of reports. Empty application logs alone cannot establish that a provider was never called.
+
+### Recovery
+
+The first release has no known-good predecessor. If unsafe, enable [Vercel Authentication for All Deployments](https://vercel.com/docs/deployment-protection), remove any Preview exception and verify that anonymous requests can no longer reach the editor or API. If necessary, [pause the project](https://vercel.com/docs/projects/managing-projects) with authorization. Use the [local walkthrough](demo/demo-script.md) until a corrected, verified build is ready.
+
+On a later release, confirm the immediately previous production deployment is eligible and known safe. Use `vercel rollback <previous-id>` and verify the stable alias, editor and disabled AI again. [Hobby rollback](https://vercel.com/docs/instant-rollback) is limited to the previous deployment. Protect the project if no safe target exists. Do not change live routing just to rehearse recovery.
+
+## R2B • Separately authorized paid AI
+
+R2A covers local engineering and planning. Keep funded AI disabled until the [reservation blocker](paid-ai-operator.md) is resolved and tested. The following steps require separate R2B authorization.
 
 ### Services and isolation
 
-- Connect the GitHub repository to a Vercel project and choose a production HTTPS origin. Keep preview AI disabled unless it has a separate exact HTTPS origin, Redis database, and credentials.
+- Retain manual promotion and verify the production HTTPS origin. Keep Preview AI disabled. Any Git integration or separate funded Preview requires its own approval.
 - Provide an Upstash-compatible managed Redis REST endpoint and write token. Use a dedicated production database; use a disposable, separately credentialed database for the atomic integration suite. The app adds `production`, `preview`, or `development` to its configured key prefix, but that prefix is not a substitute for separate database credentials.
 - Use a dedicated OpenAI project/key for this demo. The owner should set conservative provider spending controls and billing alerts and know how to revoke/replace the key. Architekt's 2/1/8 admission units limit application requests, **not** exact tokens, dollars, or provider charges; alerts may lag spending.
 
@@ -33,7 +53,7 @@ Vercel supplies `VERCEL=1` and `VERCEL_ENV=production` to its production functio
 
 ### First protected deployment
 
-1. Link the local repository to the intended Vercel project or import it through the dashboard; verify the GitHub branch and production domain before deploying. [Vercel's CLI deployment guide](https://vercel.com/docs/projects/deploy-from-cli) documents linking and production deployment. Do not assume a preview URL is the production origin.
+1. Verify the existing project, approved SHA and production domain. Use the isolated upload and manual promotion procedure above. [Vercel's CLI deployment guide](https://vercel.com/docs/projects/deploy-from-cli) documents linking and production deployment.
 2. Create/configure the production Redis database and server-only Vercel variables. Verify the named variables and their Production/Preview scopes without printing values. Redeploy after environment changes.
 3. Deploy with the Redis control switch **unset/disabled**. Confirm the public Workbench loads and manual editing/export work while status reports AI unavailable and direct paid requests cannot reach a provider.
 4. From a secure operator shell with the production variables injected into the process environment, set `VERCEL=1` and `VERCEL_ENV=production`. Run `npm run paid-ai:operator -- --confirm-production disable`, then `npm run paid-ai:operator -- --confirm-production status switch`. Expect `disabled`. Do not copy Vercel secrets into tracked `.env` files.
@@ -53,7 +73,7 @@ Record actual URL, deployment identifier, browser versions, latency observations
 - Logs: inspect the acceptance window for prompts, diagram/Brief content, transcript/audio, provider response, invite, cookie, raw IP, hashes, and secrets. Telemetry may contain only workload, safe outcome/denial, latency, and units. Confirm production dependency audit and CI are clean.
 - Focused keyboard and screen-reader speech check when available. If speech was not tested, record exactly: “Actual screen-reader speech was not manually verified.”
 
-## Routine controls and incidents
+## R2 controls and incidents
 
 - **Inspect:** `status switch`, `status invite <id>`, or `status grant <id>` with the production confirmation flag. IDs are non-secret operational identifiers. `status grant` returns safe usage units, not provider billing.
 - **Revoke:** `revoke invite <id>` before redemption; after redemption use `revoke grant <id>` to invalidate the session centrally. Browser logout only clears that browser's cookie and does not reset allowance.
