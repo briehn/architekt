@@ -1,24 +1,29 @@
 # Architekt TODO
 
-## R0 • Local release candidate
+## R1 • Public manual editor
 
-Awaiting owner acceptance. The candidate covers the production audit, compatible development fixes, the 2 MiB portable document boundary, mobile Fit, rename contrast and command visibility. Recheck a clean install, both audits, TypeScript, lint, unit tests and production browser regressions on the candidate revision. Local results do not establish deployed behavior.
+* [x] **R0 and publication.** [PR #1](https://github.com/briehn/architekt/pull/1) merged with the accepted tree. [Post-merge CI](https://github.com/briehn/architekt/actions/runs/52074099533) passed both audits, type checking, lint, 1,218 unit tests, the production build and 75 browser tests. The disposable Redis fixture was skipped.
+* [x] **R1.** The [public editor](https://architekt-theta.vercel.app/) serves the [verified merge](https://github.com/briehn/architekt/commit/cf8aef017df75ae65ba69184310f8698dab4aa3c) over HTTPS. Anonymous editing, recovery, exports and AI denial were checked in Preview and Production. Follow the [manual promotion and recovery procedure](docs/public-demo-runbook.md) for subsequent releases.
 
-* [ ] **Publication** requires separate authorization. Record the exact SHA and fresh CI result before promotion.
-* [ ] **R1** covers the anonymous editor over HTTPS with AI disabled in Preview and Production. Follow the [release runbook](docs/public-demo-runbook.md), including rollback.
-* [ ] **R2 blocker** Resolve ambiguous provider completion before enabling paid AI. Inject timeouts, connection failures and caller aborts across Generate, Transcribe and Review. Verify that unknown remote completion holds concurrency until expiry and known completion releases once. Check charged units, disposable Redis and deployed controls separately.
+## Open gates
+
+* [ ] **R2A engineering.** Resolve ambiguous provider completion before enabling paid AI. Inject timeouts, connection failures and caller aborts across Generate, Transcribe and Review. Verify that unknown remote completion holds concurrency until expiry and known completion releases once. Check charged units, admission failures and browser security headers locally. Prepare the cost and isolation plan.
+* [ ] **R2B activation.** Separately approve infrastructure, credentials, spending and deployed acceptance. Keep the editor public and funded AI invite-only.
+* [ ] **M1 mobile Fit.** Open a panel on a narrow screen and immediately choose Fit before the canvas resize notification. The old height can leave content hidden. Repeating Fit after the panel opens restores visibility without changing the document. Fix this deterministically and add a regression test for the first Fit using visible bounds without moving the camera just because a panel opened.
+* [ ] **Workbench usability.** Guide beginners through a first useful edit, reveal advanced controls in context and refine the visual identity.
+* [ ] **Future visualization.** Explore request lifecycles and workloads separately from static Analysis.
 * [ ] **Before traffic overlays** Resolve overlapping edge labels. Include the 20-component, 27-connection fixture, reciprocal paths, crossings, group headers, long labels, focus, zoom and exports. Fit is an overview. Detailed inspection at low zoom remains a separate usability concern.
 
 ## Public demo hardening history
 
-**Status: Slices 1–3 complete; public deployment still pending.** Slice 1 addressed the advisories known at that time. Audit results must be refreshed for every candidate. Generate, Transcribe, and Review now require trusted access and shared Redis admission before provider construction. Production-browser mocked-admission acceptance passed in Edge, Chrome, and Brave. Public server-funded AI remains blocked until Slice 4 verifies actual deployed Vercel, Redis, and HTTPS behavior.
+**Slices 1–3 complete.** The public editor is live with AI disabled. Refresh both audits for every candidate. Generate, Transcribe and Review require trusted access and shared Redis admission before provider construction. Mocked admission passed in Edge, Chrome and Brave. Server-funded AI remains blocked on R2.
 
 * [x] Slice 1: transitive remediation, Review conditional wording, and current-state documentation cleanup
 * [x] Slice 2: one-time invites, short-lived HttpOnly sessions, atomic Redis admission/reservations, operator controls, access endpoints, and fail-closed tests
 * [x] Slice 3: integrate shared admission and reservation lifecycle into Generate, Transcribe, and Review; harden origin/body/cancellation handling; add Workbench access UX and mocked production-browser acceptance
 * [ ] Slice 4: deploy with exact HTTPS origins and isolated managed Redis, then verify real external access, quota, kill switch, provider calls, and operational recovery
   * [x] Prepare the recruiter-facing README, current Workbench screenshot, actual URL-shortener JSON/Markdown/PNG artifacts, interview demo shot list, deployment runbook, and CI production-dependency audit.
-  * [ ] Authenticate/link the Vercel project, configure isolated managed Redis and server-only production variables, deploy initially disabled, and complete the real HTTPS/browser/security/provider acceptance before marking this milestone complete.
+  * [ ] **R2B requires separate approval.** Verify atomic admission against authorized disposable Redis, isolate production Redis and set up a dedicated restricted OpenAI project. Approve and verify spending safeguards. Verify production authorization, quotas, concurrency, revocation, the kill switch and funded Generate, Transcription and Grounded Review before opening access.
 
 ## Completed milestone: Grounded Architecture Review v1
 

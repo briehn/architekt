@@ -1,6 +1,6 @@
 # Paid-AI operator commands
 
-Generate, Transcribe, and Review now require a valid browser session and central Redis admission before any paid provider is constructed. Public deployment still requires the separate Vercel/Redis/HTTPS acceptance gate.
+The public manual editor runs with AI disabled. These commands apply to separately authorized AI environments only. Generate, Transcribe and Review require a valid browser session and central Redis admission before any paid provider is constructed. Funded access still requires [R2 acceptance](public-demo-runbook.md).
 
 Use Node 22.13+ with server-only environment variables from a secure operator environment. `.env.example` lists names and defaults; never commit actual values or place them in command arguments. Provide a managed Upstash-compatible REST URL and standard write token, two independent 32-byte hex HMAC secrets, and a base namespace. Vercel production and preview use distinct key suffixes; use distinct Redis databases as an additional operational safeguard. The switch is absent by default and therefore fails closed. Set `ARCHITEKT_PAID_AI_ALLOWED_ORIGINS` to the exact HTTPS production origin. Development localhost and 127.0.0.1 origins must each be listed explicitly when needed. Preview AI stays unavailable without its own exact origin and separately configured Redis environment. Invite exchange and all three paid routes reject missing, opaque, or cross-site Origins. Do not put secrets or policy under `NEXT_PUBLIC_`.
 
