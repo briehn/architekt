@@ -40,6 +40,18 @@ describe("drawing-space routing", () => {
     expect(first.data.wire.caption).not.toEqual(second.data.wire.caption);
   });
 
+  it("offers a clear lane for the highlighted long crossing without rerouting the normal diagram or reciprocals", () => {
+    const rows = [node("a", 1185, 0), node("b", 0, 150), node("c", 790, 0), node("d", 395, 150)];
+    const forward = edge("a", "b");
+    const result = planWires(withAdaptiveEdgeAnchors([forward], rows), rows, [])[0].data.wire;
+    expect(result.detour?.path).toMatch(/ V115 H/);
+    expect(result.path).not.toEqual(result.detour?.path);
+    const pair = withReciprocalEdgeTypes(withAdaptiveEdgeAnchors([forward, edge("b", "a")], rows));
+    expect(planWires(pair, rows, []).every(e => !e.data.wire.detour)).toBe(true);
+    const blocked = [...rows, node("wall", 395, -96), node("middle", 395, 84), node("bottom", 395, 240)];
+    expect(planWires(withAdaptiveEdgeAnchors([forward], blocked), blocked, [])[0].data.wire.detour).toBeUndefined();
+  });
+
   it("retains the entire edge and full label when an intervening node obscures every candidate", () => {
     const edges = withAdaptiveEdgeAnchors([edge("a", "b")], nodes);
     const [wire] = planWires(edges, [...nodes, node("cover", 205, 0)], []);

@@ -54,25 +54,27 @@ type LessonProps = {
   onUndo(): void;
   onShow(id: string): void;
   onBrief(): void;
+  onRequests(): void;
   onClose(): void;
 };
 
-export function Lesson({ answer, onAnswer, changed, canUndoLesson, canEdit, onRemove, onUndo, onShow, onBrief, onClose }: LessonProps) {
+export function Lesson({ answer, onAnswer, changed, canUndoLesson, canEdit, onRemove, onUndo, onShow, onBrief, onRequests, onClose }: LessonProps) {
   return <section className="lesson">
     <small>Guided example · Original design</small>
     <h3>Should a redirect wait for click reporting?</h3>
     <p>A visitor opens a short link. What should the Link Service do about the click?</p>
     <button type="button" className="object-row" aria-pressed={answer === "wait"} onClick={() => onAnswer("wait")}>Wait for the report to update</button>
     <button type="button" className="object-row" aria-pressed={answer === "queue"} onClick={() => onAnswer("queue")}>Queue the click for later</button>
+    <button type="button" className="tool" onClick={onRequests}>Explore requests <ArrowRight size={16} aria-hidden="true"/></button>
     {changed && <p role="status" className="lesson-change">Your copy has changed. This lesson describes the original example. Undo changes to follow its links again.</p>}
     {answer && <>
       <p>{answer === "wait" ? "That keeps reports current, but a slow report could delay the visitor." : "That lets the visitor continue while the report catches up."}</p>
       <h4>Find the destination</h4>
-      <p>The Link Service needs a destination. It looks in the Redirect Cache first. A miss adds a read from the URL Database.</p>
+      <p>Compare the cache hit and miss in Requests. Which lookup can the service skip?</p>
       {!changed && <div className="lesson-links">{[["links", "Link Service"], ["cache", "Redirect Cache"], ["urls", "URL Database"]].map(([id, name]) =>
         <button key={id} className="tool" type="button" onClick={() => onShow(id)}>{name}</button>)}</div>}
       <h4>Separate the reporting work</h4>
-      <p>The service sends a message to Click Events. The Analytics Worker can update reports later. The redirect still depends on handing off the message, and reports may lag.</p>
+      <p>The redirect still depends on handing off the message. Reports may lag because the service does not wait for the worker.</p>
       {!changed && <div className="lesson-links">
         <button className="tool" type="button" onClick={() => onShow("clicks")}>Click Events</button>
         <button className="tool" type="button" onClick={() => onShow("worker")}>Analytics Worker</button>

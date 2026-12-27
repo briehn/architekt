@@ -20,6 +20,16 @@ To try the [URL shortener](docs/demo/url-shortener.architekt.json), open the doc
 
 For local checks, run `npm audit --omit=dev`, `npm audit --include=dev`, `npx tsc --noEmit`, `npm run lint`, `npm test -- --exclude src/server/paid-ai/paid-ai-redis.integration.test.ts` and `npm run build`. Then run `npm run test:e2e` with port 3100 free and Edge installed on Windows or Playwright Chromium elsewhere. Browser tests use mocked providers. The separate Redis fixture writes and deletes test data and requires a verified disposable store.
 
+### Follow a request in the local M2 candidate
+
+The public release is still Switchboard M1C. To try M2 locally, open **Explore an example** (or **Examples → Open practice copy**), then **Requests → Resolve a short URL**. Pick **Cache hit** or **Cache miss**. Use **Next**, **Back** or the numbered steps. Compare the third step on both paths. Only the miss asks the URL database for a destination.
+
+The service hands off a click event before returning the redirect. A separate worker can update reports later. The return step highlights the service alone because the example leaves the return route open. The highlighted links describe an authored scenario. They cannot show whether a request succeeded, how long it took or whether a message arrived.
+
+Select an endpoint or **Inspect** to examine the underlying object, then **Back to request** to resume. **Focus step** frames the active components. **Fit view** shows the whole design. **Reset** returns to the first step and default path. **Exit exploration** clears the walkthrough.
+
+In your own workspace, inspect a Request/response, Data access or Async messaging link and choose **Start temporary path**. Pick each next destination explicitly. You can follow up to 12 different directed links in order. Timing and outcomes stay unknown. Closing Requests, switching documents or reloading discards the path. The example’s authored branches belong to practice only, even if you import its JSON. See [how request paths work](ARCHITECTURE.md#request-lifecycle-visualization-local-m2).
+
 ## Why I built it
 
 System design is often captured in static diagrams or discussed in free-form AI conversations. I wanted to build a place where the architecture remains structured and editable, while AI helps a person explore possibilities without becoming the source of truth. That constraint shaped the domain model, the review flow, and the separation between facts the graph can prove and questions worth asking about it.

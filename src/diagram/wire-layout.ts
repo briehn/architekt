@@ -14,6 +14,7 @@ export type Wire = {
   labelY: number;
   caption: Point & { text: string };
   crowded: boolean;
+  detour?: { path: string; caption: Point & { text: string }; crowded: boolean };
 };
 
 const captions = {
@@ -38,6 +39,41 @@ function intersects(a: Box, b: Box) {
   return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
 }
 
+// A long elbow can disappear behind the intervening row. For a highlighted
+// wire only, try the gap between rows and two outside lanes. Keep the normal
+// path when ports are not opposed, the link is reciprocal or no lane fits.
+function horizontalDetour(start: Port, end: Port, center: number, obstacles: Box[], text: string) {
+  const direction = Math.sign(end.x - start.x);
+  if (Math.abs(end.x - start.x) < 240 ||
+    start.side !== (direction > 0 ? Position.Right : Position.Left) ||
+    end.side !== (direction > 0 ? Position.Left : Position.Right)) return;
+
+  function clear(points: Point[]) {
+    return points.slice(1).every((b, i) => {
+      const a = points[i];
+      const segment = {
+        x: Math.min(a.x, b.x) - 6, y: Math.min(a.y, b.y) - 6,
+        width: Math.abs(a.x - b.x) + 12, height: Math.abs(a.y - b.y) + 12,
+      };
+      return !obstacles.some(box => intersects(segment, box));
+    });
+  }
+  if (clear([start, { x: center, y: start.y }, { x: center, y: end.y }, end])) return;
+  const first = start.x + direction * 30;
+  const last = end.x - direction * 30;
+  for (const y of [(start.y + end.y) / 2, Math.min(start.y, end.y) - 72, Math.max(start.y, end.y) + 72]) {
+    if (!clear([start, { x: first, y: start.y }, { x: first, y }, { x: last, y }, { x: last, y: end.y }, end])) continue;
+    const x = (first + last) / 2;
+    const width = text.length * 8 + 12;
+    const label = [y - 18, y + 18].find(cy => !obstacles.some(box =>
+      intersects({ x: x - width / 2, y: cy - 12, width, height: 24 }, box)));
+    return {
+      path: `M${start.x} ${start.y} H${first} V${y} H${last} V${end.y} H${end.x}`,
+      caption: { x, y: label ?? y, text }, crowded: label === undefined,
+    };
+  }
+}
+
 // All coordinates stay in drawing space. Selection and viewport changes don't
 // invalidate routes or change which labels get the first available position.
 export function planWires(edges: readonly ArchitectureFlowEdge[], nodes: readonly ArchitectureFlowNode[], boundaries: readonly BoundaryFlowNode[]) {
@@ -48,6 +84,7 @@ export function planWires(edges: readonly ArchitectureFlowEdge[], nodes: readonl
   const reserved: Box[] = [...boxes.values(), ...boundaries.map(n => ({
     ...n.position, width: Number(n.style?.width), height: 34,
   }))];
+  const obstacles = [...reserved];
   const sides = new Map<string, Port[]>();
   function add(id: string, p: Port) {
     const key = p.side + ":" + id;
@@ -114,6 +151,10 @@ export function planWires(edges: readonly ArchitectureFlowEdge[], nodes: readonl
       caption: { text, x: candidate ? candidate.x + w / 2 : x, y: candidate ? candidate.y + 12 : y },
       crowded: Boolean(text && !candidate),
     };
+    if (horizontalEnds && !reciprocal && Math.abs(start.x - end.x) >= 240) {
+      wire.detour = horizontalDetour(start, end, bend.centerX ?? (start.x + end.x) / 2,
+        obstacles.filter(box => box !== boxes.get(edge.source) && box !== boxes.get(edge.target)), text);
+    }
     return { ...edge, type: edge.type ?? "wire", data: { ...edge.data, wire } };
   });
 }

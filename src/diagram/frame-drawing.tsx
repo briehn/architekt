@@ -6,6 +6,7 @@ import type { ArchitectureEditorState } from "./architecture-editor-state";
 
 export type FrameRequest = Pick<ArchitectureEditorState, "graph" | "nodePositions" | "designContext"> & {
   ids?: readonly string[];
+  reveal?: boolean;
 };
 
 export function frameIsCurrent(request: FrameRequest, state: ArchitectureEditorState) {
@@ -44,7 +45,16 @@ export function FrameDrawing({
       const bounds = getNodesBounds(measured);
       if (!(bounds.width > 0 && bounds.height > 0)) return;
       active = false;
-      void flow.setViewport(getViewportForBounds(bounds, width, height, 0.01, request.ids ? 1.4 : 1.5, 0.18));
+      // Stepping preserves a readable view. Reframe clipped or tiny
+      // endpoints, reserving room for the canvas controls on small panes.
+      const { x, y, zoom } = flow.getViewport();
+      const available = request.reveal ? Math.max(1, height - 48) : height;
+      const visible = zoom >= 0.55 && x + bounds.x * zoom >= 8 && y + bounds.y * zoom >= 8 &&
+        x + (bounds.x + bounds.width) * zoom <= width - 8 &&
+        y + (bounds.y + bounds.height) * zoom <= available - 8;
+      if (!request.reveal || !visible) {
+        void flow.setViewport(getViewportForBounds(bounds, width, available, 0.01, request.ids ? 1.4 : 1.5, 0.18));
+      }
       finish();
     }
     frame();

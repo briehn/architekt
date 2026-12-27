@@ -962,6 +962,138 @@ body {
   .zoom-tools button { width: 32px; height: 32px; }
 }
 
+/* Keep request and inspection emphasis out of the export stage. */
+.workbench-canvas .react-flow__edges svg:has(.wire-priority) { z-index: 1 !important; }
+.workbench-canvas .architekt-diagram:has(.wire-priority) .react-flow__node-architekt { z-index: 2 !important; }
+.workbench-canvas .wire-priority .wire-clearance { stroke: var(--canvas); stroke-width: 10; }
+.workbench-canvas .architekt-diagram:has(.wire-priority) .react-flow__edge:not(.wire-priority,:focus-visible,:hover) .wire-caption,
+.workbench-canvas [data-path-phase] .react-flow__edge:not(.path-current,:focus-visible,:hover) .wire-caption {
+  opacity: 0;
+  pointer-events: none;
+}
+.workbench-canvas .react-flow__edge.wire-priority:not(.crowded) .wire-caption {
+  opacity: 1;
+  fill: var(--accent-ink);
+  font-weight: 700;
+  font-size: 14px;
+}
+.workbench-canvas [data-path-phase] .react-flow__edge.path-other:not(:hover,:focus-visible) { opacity: .4; }
+.workbench-canvas [data-path-phase] .react-flow__edge.path-upcoming:not(:hover,:focus-visible) { opacity: .72; }
+.workbench-canvas [data-path-phase] .react-flow__edge.path-past .react-flow__edge-path {
+  stroke: var(--accent-ink);
+  stroke-width: 2.5;
+}
+.workbench-canvas [data-path-phase] .react-flow__edge.path-current .react-flow__edge-path {
+  stroke: var(--accent-ink);
+  stroke-width: 4.5;
+}
+.workbench-canvas :is([data-path-phase=background],[data-path-phase=handoff]) .path-current .react-flow__edge-path {
+  stroke-dasharray: 10 7;
+}
+.workbench-canvas .path-current .react-flow__node-default {
+  background: var(--accent-soft);
+  border-color: var(--accent-ink);
+  box-shadow: inset 0 0 0 2px var(--accent-ink);
+}
+.workbench-canvas .path-past .react-flow__node-default { border-color: var(--accent-ink); }
+.workbench-canvas .path-other:not(.selected,:hover,:focus-within) .react-flow__node-default {
+  border-style: dashed;
+  background: var(--canvas);
+}
+
+.workbench-dock:has(.request-view) .workbench-pane-heading {
+  box-shadow: inset 4px 0 var(--accent-ink);
+  padding-inline: 18px 10px;
+}
+.request-choice { padding: 14px 12px; line-height: 1.5; color: var(--accent-ink); }
+.lesson .request-choice small { margin-top: 5px; font-size: .8125rem; font-weight: 450; color: var(--text-secondary); }
+.request-view {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  color: var(--text-secondary);
+  font-size: .875rem;
+  line-height: 1.45;
+}
+.request-view h3, .request-view h4 { font-size: 1.125rem; line-height: 1.25; font-weight: 660; color: var(--text-primary); }
+.request-view h3:focus { outline: none; }
+.request-view .tool { min-height: 38px; justify-content: center; }
+.path-choices, .step-controls, .step-actions, .step-endpoints, .step-endpoints > span {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  width: 100%;
+  align-items: center;
+}
+.path-choices .tool, .step-controls .tool { flex: 1 1 auto; padding-inline: 7px; }
+.path-choices .tool[aria-pressed=true] { color: var(--accent-ink); border-color: currentColor; background: var(--accent-soft); }
+.step-summary, .request-problem, .path-extend { width: 100%; display: grid; gap: 6px; }
+.step-summary > p:first-child, .step-list li > p {
+  color: var(--accent-ink);
+  font-weight: 650;
+  font-size: .8125rem;
+}
+.step-summary { border-top: 1px solid var(--border); padding-top: 12px; }
+.step-endpoints { gap: 6px; }
+.step-endpoints > span { width: auto; max-width: 100%; flex-wrap: nowrap; }
+.step-endpoints svg { flex: none; }
+.step-endpoints button {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: var(--accent-ink);
+  font-weight: 600;
+  min-height: 32px;
+  text-align: left;
+}
+.step-list { width: 100%; border-top: 1px solid var(--border); padding-top: 8px; }
+.step-list li > p { margin: 12px 0 6px; }
+.step-list button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 8px;
+  font-weight: 590;
+  font-size: .8125rem;
+  text-align: left;
+  border-radius: 5px;
+  color: var(--text-primary);
+}
+.step-list button span:first-child {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--surface-subtle);
+  color: var(--text-secondary);
+}
+.step-list small { display: block; color: var(--text-secondary); font-size: .75rem; font-weight: 450; }
+.request-view button { cursor: pointer; }
+.step-list button:hover, .step-endpoints button:hover { background: var(--chrome-hover); }
+.step-list [aria-current=step] { background: var(--accent-soft); }
+.step-list [aria-current=step] span:first-child { background: var(--accent); color: var(--on-accent); }
+.request-view button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.request-view .tool[aria-disabled=true] { background: var(--surface-subtle); border-color: var(--border); color: var(--text-muted); opacity: 1; cursor: default; }
+.request-problem h4 { color: var(--danger); }
+@media (max-width: 1023px) {
+  .workbench-dock:has(.request-view) { height: 54%; max-height: 54%; }
+  .request-view { gap: 8px; }
+  .request-view .tool { min-height: 40px; }
+  .step-summary { padding-top: 8px; }
+  .workbench-dock:has(.request-view) .workbench-dock-content { padding: 10px 14px 16px; }
+  .workbench-dock:has(.request-view) .workbench-pane-heading { min-height: 40px; }
+}
+@media (max-width: 1023px) and (max-height: 650px) {
+  .workbench-dock:has(.request-view) { height: 60%; max-height: 60%; }
+  .request-view { gap: 6px; }
+  .request-view .tool { min-height: 36px; }
+  .request-view h3 { font-size: .9375rem; }
+  .step-summary { gap: 4px; padding-top: 4px; }
+}
+
 .brief-action {
   flex: none;
   border-left: 1px solid var(--border);
