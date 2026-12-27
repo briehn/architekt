@@ -43,7 +43,7 @@ The domain graph is the source of truth for architecture structure. `Architectur
 
 Component and connection kinds are classification-only. They do not restrict, warn about, or otherwise change which topology is valid. Request/response remains one directional connection and never manufactures a reverse edge. This keeps graph behavior deterministic and testable without a browser or framework runtime.
 
-## Request lifecycle visualization (local M2)
+## Request lifecycle visualization
 
 The graph establishes structure. A [request operation](src/domain/request-operation.ts) separately describes one use of that structure. It has a name, purpose, entry component and ordered alternatives. Each path has a stable key and an explicit sequence of steps with explanations. A step references a directed connection by ID, expected endpoints and kind, or marks an outcome at a component. Optional role expectations guard explanations that rely on specific component kinds. Authored data is typed application code. There is no operation input in V1–V5 files.
 
