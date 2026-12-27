@@ -139,9 +139,10 @@ describe("POST /api/architecture/generate", () => {
     const generate = configure();
     generate.mockRejectedValue(new Error("private architecture, credentials, provider response"));
     expect(await (await POST(request({ prompt: "private prompt" }))).json()).toEqual({ error: generationFailure("generation-failed") });
-    expect(paid.settleReservation).toHaveBeenCalledWith(expect.any(Object), "known");
+    expect(paid.settleReservation).toHaveBeenCalledExactlyOnceWith(expect.any(Object), "ambiguous");
     factory.mockImplementation(() => { throw new Error("private construction details"); });
     expect(await (await POST(request({ prompt: "private prompt" }))).json()).toEqual({ error: generationFailure("generation-failed") });
+    expect(paid.settleReservation).toHaveBeenNthCalledWith(2, expect.any(Object), "known");
   });
 
   it.each(["access-required", "expired", "revoked", "temporarily-unavailable"] as const)("rejects %s access before reading or provider construction", async (status) => {

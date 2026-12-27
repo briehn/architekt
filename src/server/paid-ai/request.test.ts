@@ -17,6 +17,8 @@ describe("shared paid-route transport and origin policy", () => {
       expect(allowedPaidAiOrigin(request(origin), allowed)).toBe(false);
     expect(allowedPaidAiOrigin(request("https://demo.example", "cross-site"), allowed)).toBe(false);
     expect(allowedPaidAiOrigin(request("https://demo.example"), undefined)).toBe(false);
+    expect(allowedPaidAiOrigin(request("https://demo.example"), "https://demo.example,broken")).toBe(false);
+    expect(allowedPaidAiOrigin(request("http://other.example"), "http://other.example")).toBe(false);
     expect(configuredPaidAiOrigins("https://demo.example", "production")).toEqual(["https://demo.example"]);
     expect(configuredPaidAiOrigins("http://localhost:3000,http://127.0.0.1:3000", "development")).toEqual(["http://localhost:3000", "http://127.0.0.1:3000"]);
     expect(configuredPaidAiOrigins("http://demo.example", "production")).toBeUndefined();
@@ -58,11 +60,32 @@ describe("shared paid-route transport and origin policy", () => {
     const controller = new AbortController();
     const request = new Request("http://localhost", { signal: controller.signal });
     let finish!: (value: number) => void;
-    const running = withPaidAiReservation(request, fixture.runtime, reservation, () => new Promise<number>((resolve) => { finish = resolve; }));
+    const running = withPaidAiReservation(request, fixture.runtime, reservation, (invoke) =>
+      invoke(() => new Promise<{ ok: true; output: number }>((resolve) => { finish = (output) => resolve({ ok: true, output }); })));
     controller.abort();
     expect(await running).toEqual({ canceled: true });
     expect(fixture.settleReservation).toHaveBeenLastCalledWith(reservation, "ambiguous");
     finish(9);
+    expect(fixture.settleReservation).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps terminal evidence through a later cancellation or local validation exception", async () => {
+    const fixture = paidRouteTestRuntime();
+    const reservation = { id: "r", grantId: "g", workload: "review" as const, units: 8, expiresInSeconds: 120 };
+    const controller = new AbortController();
+    const request = new Request("http://localhost", { signal: controller.signal });
+    const pending = withPaidAiReservation(request, fixture.runtime, reservation, async (invoke) => {
+      await invoke(async () => ({ ok: true, output: {} }));
+      controller.abort();
+    });
+    expect(await pending).toEqual({ canceled: true });
+    expect(fixture.settleReservation).toHaveBeenCalledExactlyOnceWith(reservation, "known");
+    fixture.settleReservation.mockRejectedValueOnce(new Error("store offline"));
+    await expect(withPaidAiReservation(new Request("http://localhost"), fixture.runtime, reservation, async (invoke) => {
+      await invoke(async () => ({ ok: true, output: {} }));
+      throw new Error("local validation");
+    })).rejects.toThrow("local validation");
+    expect(fixture.settleReservation).toHaveBeenNthCalledWith(2, reservation, "known");
     expect(fixture.settleReservation).toHaveBeenCalledTimes(2);
   });
 });

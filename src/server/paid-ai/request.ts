@@ -1,3 +1,4 @@
+import type { ProviderResult } from "../../application/provider-result";
 import type { PaidAiRuntime } from "./runtime.ts";
 import { trustedVercelClientIp } from "./credentials.ts";
 import type { PaidAiDenial, PaidAiWorkload } from "./policy.ts";
@@ -23,17 +24,8 @@ export function allowedPaidAiOrigin(request: Request, configured = process.env.A
   const origin = request.headers.get("origin");
   const site = request.headers.get("sec-fetch-site");
   if (!origin || origin === "null" || (site !== null && site !== "same-origin" && site !== "none")) return false;
-  if (!configured) return false;
-  try {
-    const supplied = new URL(origin);
-    if (supplied.origin !== origin || !["https:", "http:"].includes(supplied.protocol)) return false;
-    return configured.split(",").some((entry) => {
-      const candidate = entry.trim();
-      if (!candidate || new URL(candidate).origin !== candidate) return false;
-      if (candidate.startsWith("http:") && process.env.NODE_ENV === "production") return false;
-      return candidate === origin;
-    });
-  } catch { return false; }
+  const deployed = process.env.NODE_ENV === "production" || process.env.VERCEL === "1";
+  return configuredPaidAiOrigins(configured, deployed ? "production" : "development")?.includes(origin) ?? false;
 }
 
 export function paidAiJsonContentType(value: string | null): boolean {
@@ -122,7 +114,9 @@ export function paidAiDenialResponse(reason: PaidAiDenial): Response {
 export async function earlyPaidAiAccess(request: Request, runtime: PaidAiRuntime | undefined): Promise<Response | null> {
   if (!runtime) return paidAiDenialResponse("admission-store-unavailable");
   try {
-    const status = await runtime.access.status(paidAiSessionCookie(request, runtime));
+    const credential = paidAiSessionCookie(request, runtime);
+    if (!credential) return paidAiDenialResponse("access-required");
+    const status = await runtime.access.status(credential);
     return status === "enabled" ? null : paidAiDenialResponse(status === "expired" ? "invalid-or-expired-access" :
       status === "revoked" ? "revoked-access" : status === "access-required" ? "access-required" : "admission-store-unavailable");
   } catch { return paidAiDenialResponse("unexpected-admission-failure"); }
@@ -136,11 +130,21 @@ export async function admitPaidAi(request: Request, runtime: PaidAiRuntime, work
   } catch { return paidAiDenialResponse("unexpected-admission-failure"); }
 }
 
-/** A raced caller abort is ambiguous until provider completion can be observed. */
+type InvokeProvider = <R extends ProviderResult<string>>(call: () => Promise<R>) => Promise<R>;
+
+/** Observe the provider result before application validation or safe error mapping can erase evidence. */
 export async function withPaidAiReservation<T>(request: Request, runtime: PaidAiRuntime, reservation: PaidAiReservation,
-  execute: () => Promise<T>): Promise<{ canceled: true } | { canceled: false; value: T }> {
-  let completed = false;
-  let started = false;
+  execute: (invoke: InvokeProvider) => Promise<T>): Promise<{ canceled: true } | { canceled: false; value: T }> {
+  let completion: "known" | "ambiguous" = "known"; // No dispatch yet, including factory failures.
+  const invoke: InvokeProvider = async (call) => {
+    request.signal.throwIfAborted();
+    completion = "ambiguous";
+    const result = await call();
+    if (!request.signal.aborted && (result.ok || result.execution === "completed" || result.execution === "rejected")) {
+      completion = "known";
+    }
+    return result;
+  };
   let onAbort: (() => void) | undefined;
   const canceled = new Promise<{ canceled: true }>((resolve) => {
     onAbort = () => resolve({ canceled: true });
@@ -149,13 +153,10 @@ export async function withPaidAiReservation<T>(request: Request, runtime: PaidAi
   });
   try {
     if (request.signal.aborted) return { canceled: true };
-    started = true;
-    const result = await Promise.race([execute().then((value) => { completed = true; return { canceled: false as const, value }; },
-      (error: unknown) => { completed = true; throw error; }), canceled]);
-    return result;
+    return await Promise.race([execute(invoke).then((value) => ({ canceled: false as const, value })), canceled]);
   } finally {
     if (onAbort) request.signal.removeEventListener("abort", onAbort);
-    try { await runtime.access.settleReservation(reservation, !started || completed ? "known" : "ambiguous"); }
+    try { await runtime.access.settleReservation(reservation, completion); }
     catch { /* The charged reservation retains its TTL; never retry an ambiguous release. */ }
   }
 }

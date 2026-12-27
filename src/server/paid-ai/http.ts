@@ -1,4 +1,4 @@
-import { allowedPaidAiOrigin, paidAiClientIp, paidAiSessionCookie } from "./request.ts";
+import { allowedPaidAiOrigin, paidAiClientIp, paidAiJsonContentType, paidAiSessionCookie, parseBoundedJson, readBoundedBody } from "./request.ts";
 import type { PaidAiRuntime } from "./runtime.ts";
 import type { PaidAiDenial } from "./policy.ts";
 
@@ -35,49 +35,23 @@ function denialResponse(reason: PaidAiDenial): Response {
 }
 
 async function readInviteBody(request: Request): Promise<unknown> {
-  const declared = request.headers.get("content-length");
-  if (declared !== null && (!/^\d+$/.test(declared) || Number(declared) > bodyLimitBytes)) {
-    void request.body?.cancel().catch(() => {});
-    return;
-  }
-  if (!request.body) return;
-  const reader = request.body.getReader();
-  const decoder = new TextDecoder("utf-8", { fatal: true });
-  let bytes = 0;
-  let text = "";
-  const deadline = new AbortController();
-  const timer = setTimeout(() => deadline.abort(), 5_000);
-  const interrupted = new Promise<never>((_resolve, reject) => {
-    deadline.signal.addEventListener("abort", () => reject(new Error("Body timeout")), { once: true });
-  });
+  const body = await readBoundedBody(request, bodyLimitBytes, 5_000);
+  if (!body.ok) return;
   try {
-    while (true) {
-      const { done, value } = await Promise.race([reader.read(), interrupted]);
-      if (done) break;
-      bytes += value.byteLength;
-      if (bytes > bodyLimitBytes) return;
-      text += decoder.decode(value, { stream: true });
-    }
-    text += decoder.decode();
-    const parsed: unknown = JSON.parse(text);
+    const parsed = parseBoundedJson(body.bytes);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) ||
       Reflect.ownKeys(parsed).length !== 1 || !Object.hasOwn(parsed, "inviteCode")) return;
     return (parsed as { inviteCode: unknown }).inviteCode;
   } catch { return; }
-  finally {
-    clearTimeout(timer);
-    if (bytes > bodyLimitBytes || deadline.signal.aborted) void reader.cancel().catch(() => {});
-    reader.releaseLock();
-  }
 }
 
 export async function handlePaidAiRedeem(request: Request, runtime: PaidAiRuntime | undefined): Promise<Response> {
   if (!allowedPaidAiOrigin(request)) return response(403, { error: { type: "invalid-request-origin", message: "Request origin was rejected." } });
-  if (!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(request.headers.get("content-type") ?? ""))
+  if (!paidAiJsonContentType(request.headers.get("content-type")))
     return response(415, { error: { type: "invalid-request", message: "Send JSON invite data." } });
-  const inviteCode = await readInviteBody(request);
-  if (typeof inviteCode !== "string") return response(400, { error: { type: "invalid-request", message: "Send one invite code." } });
   if (!runtime) return denialResponse("admission-store-unavailable");
+  const inviteCode = await readInviteBody(request);
+  if (request.signal.aborted || typeof inviteCode !== "string") return response(400, { error: { type: "invalid-request", message: "Send one invite code." } });
   try {
     const result = await runtime.access.redeemInvite(inviteCode, paidAiClientIp(request, runtime));
     return result.ok ? response(200, { status: "enabled" }, sessionCookie(runtime, result.sessionCredential)) : denialResponse(result.reason);
@@ -85,7 +59,12 @@ export async function handlePaidAiRedeem(request: Request, runtime: PaidAiRuntim
 }
 
 export async function handlePaidAiStatus(request: Request, runtime: PaidAiRuntime | undefined): Promise<Response> {
-  if (!runtime) return response(200, { status: "temporarily-unavailable" });
+  // Same-origin GETs need not carry Origin. Drop explicit cross-site traffic before Redis.
+  const site = request.headers.get("sec-fetch-site");
+  if (!runtime || (site && site !== "same-origin" && site !== "none") ||
+    (request.headers.has("origin") && !allowedPaidAiOrigin(request))) {
+    return response(200, { status: "temporarily-unavailable" });
+  }
   try { return response(200, { status: await runtime.access.status(paidAiSessionCookie(request, runtime)) }); }
   catch { return response(200, { status: "temporarily-unavailable" }); }
 }

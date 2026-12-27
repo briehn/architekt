@@ -4,7 +4,8 @@ import { credentialHash, parseInviteCode, randomCredential, trustedVercelClientI
 import { handlePaidAiLogout, handlePaidAiRedeem, handlePaidAiStatus } from "./http.ts";
 import { createPaidAiOperator, operatorCommandArgs } from "./operator.ts";
 import { DEFAULT_PAID_AI_POLICY, parsePaidAiPolicyOverride } from "./policy.ts";
-import { createUpstashRedisExecutor, RedisStateError, RedisUnavailableError, type PaidAiStore } from "./redis-store.ts";
+import { createPaidAiRedisStore, createUpstashRedisExecutor, RedisStateError, RedisUnavailableError, type PaidAiStore } from "./redis-store.ts";
+import { ADMIT_SCRIPT, RELEASE_SCRIPT } from "./redis-scripts.ts";
 import { loadPaidAiRuntime, type PaidAiRuntime } from "./runtime.ts";
 
 const credentialSecret = "a".repeat(64);
@@ -53,6 +54,14 @@ describe("paid-AI credentials and configuration", () => {
   });
 
   it("rejects missing and malformed production config without a fallback", () => {
+    expect(parsePaidAiPolicyOverride('{"reservationLifetimeSeconds":1}')).toBeUndefined();
+    expect(parsePaidAiPolicyOverride('{"reservationLifetimeSeconds":31536000,"sessionLifetimeSeconds":31536000}')).toBeUndefined();
+    const base = { VERCEL: "1", VERCEL_ENV: "production", UPSTASH_REDIS_REST_URL: "https://example.upstash.io",
+      UPSTASH_REDIS_REST_TOKEN: "token", ARCHITEKT_PAID_AI_CREDENTIAL_SECRET: credentialSecret,
+      ARCHITEKT_PAID_AI_IP_SECRET: ipSecret, ARCHITEKT_PAID_AI_ALLOWED_ORIGINS: "https://example.com" };
+    expect(loadPaidAiRuntime(base)?.deployment).toBe("production");
+    expect(loadPaidAiRuntime({ ...base, ARCHITEKT_PAID_AI_IP_SECRET: credentialSecret })).toBeUndefined();
+    expect(loadPaidAiRuntime({ ...base, UPSTASH_REDIS_REST_TOKEN: " " })).toBeUndefined();
     expect(loadPaidAiRuntime({})).toBeUndefined();
     expect(loadPaidAiRuntime({ UPSTASH_REDIS_REST_URL: "https://example.upstash.io", UPSTASH_REDIS_REST_TOKEN: "token",
       ARCHITEKT_PAID_AI_CREDENTIAL_SECRET: credentialSecret, ARCHITEKT_PAID_AI_IP_SECRET: ipSecret,
@@ -85,6 +94,60 @@ describe("paid-AI credentials and configuration", () => {
 });
 
 describe("paid-AI access and operator seam", () => {
+  it("keeps charges and independent grant/global slots through expiry and stale releases", async () => {
+    // Model only the two Redis transitions with a controlled clock. Lua atomicity needs the external suite.
+    let now = 0;
+    const charges = new Map<string, number>();
+    const slots = new Map<string, { grant: string; global: string; until: number }>();
+    const store = createPaidAiRedisStore({
+      async eval(script, keys, args) {
+        for (const [key, slot] of slots) if (slot.until <= now) slots.delete(key);
+        if (script === RELEASE_SCRIPT) {
+          const [id, grant, global] = keys;
+          const slot = slots.get(id);
+          if (!slot) return "already-released";
+          expect(slot).toMatchObject({ grant, global });
+          expect(id).toMatch(new RegExp(":" + args[1] + "$"));
+          slots.delete(id);
+          return "released";
+        }
+        expect(script).toBe(ADMIT_SCRIPT);
+        const [, , account, , , grant, global, id] = keys;
+        const active = [...slots.values()];
+        if (active.filter((slot) => slot.grant === grant).length >= Number(args[7]) ||
+          active.filter((slot) => slot.global === global).length >= Number(args[8])) return "concurrency-limited";
+        slots.set(id, { grant, global, until: now + Number(args[9]) });
+        charges.set(account, (charges.get(account) ?? 0) + Number(args[1]));
+        return "approved";
+      },
+    }, "test");
+    const { store: fake } = fakeStore();
+    const access = createPaidAiAccess({ policy: DEFAULT_PAID_AI_POLICY, credentialSecret, ipSecret,
+      store: { ...fake, admit: store.admit, release: store.release, lookupSession: async (hash) => hash.slice(0, 32) } });
+    const [one, two, three] = [randomCredential(), randomCredential(), randomCredential()];
+    const admit = (sessionCredential: string) => access.admitPaidAiRequest({ sessionCredential,
+      trustedClientIp: "203.0.113.4", workload: "review" });
+    const denied = { ok: false, reason: "concurrency-limited" };
+    const first = await admit(one);
+    if (!first.ok) throw Error("Expected approval");
+    await access.settleReservation(first.reservation, "ambiguous");
+    expect(await admit(one)).toEqual(denied);
+    now = 119;
+    const second = await admit(two);
+    if (!second.ok) throw Error("Expected second grant");
+    expect(await admit(three)).toEqual(denied);
+    now = 120;
+    const replacement = await admit(one);
+    if (!replacement.ok) throw Error("Expected TTL recovery");
+    await access.settleReservation(first.reservation, "known");
+    expect(await admit(three)).toEqual(denied);
+    await access.settleReservation(second.reservation, "known");
+    await access.settleReservation(second.reservation, "known");
+    expect(await admit(one)).toEqual(denied);
+    expect((await admit(three)).ok).toBe(true);
+    expect([...charges.values()]).toEqual([16, 8, 8]);
+  });
+
   it("redeems into a distinct session, charges the grant path, and retains ambiguous reservations", async () => {
     const { state, access, events } = accessFixture();
     const issued = await access.issueInvite();
@@ -188,6 +251,31 @@ describe("paid-AI access HTTP seam", () => {
       expect(response.headers.get("set-cookie")).toBeNull();
     }
     expect(await (await handlePaidAiStatus(new Request("https://example.com"), undefined)).json()).toEqual({ status: "temporarily-unavailable" });
+  });
+
+  it("never consumes a code on an already canceled request or a canceled body read", async () => {
+    const { runtime } = runtimeFixture();
+    const redeem = vi.spyOn(runtime.store, "redeemInvite");
+    const controller = new AbortController();
+    controller.abort();
+    const canceled = new Request(post({ inviteCode: "private" }), { signal: controller.signal });
+    expect((await handlePaidAiRedeem(canceled, runtime)).status).toBe(400);
+    const during = new AbortController();
+    const pending = handlePaidAiRedeem(new Request("https://example.com", {
+      method: "POST", headers: { origin: "https://example.com", "content-type": "application/json" },
+      signal: during.signal, duplex: "half", body: new ReadableStream<Uint8Array>(),
+    } as RequestInit), runtime);
+    during.abort();
+    expect((await pending).status).toBe(400);
+    expect(redeem).not.toHaveBeenCalled();
+  });
+
+  it("avoids status lookups on explicit cross-site requests", async () => {
+    const { runtime } = runtimeFixture();
+    const status = vi.spyOn(runtime.access, "status");
+    const request = new Request("https://example.com", { headers: { "sec-fetch-site": "cross-site" } });
+    expect(await (await handlePaidAiStatus(request, runtime)).json()).toEqual({ status: "temporarily-unavailable" });
+    expect(status).not.toHaveBeenCalled();
   });
 
   it("maps invalid, revoked, rate-limited, disabled, and missing-store access without cookie leaks", async () => {

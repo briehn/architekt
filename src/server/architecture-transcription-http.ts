@@ -72,10 +72,13 @@ export async function handleArchitectureTranscriptionPost(
   const admission = await admitPaidAi(request, runtime, "transcription");
   if (admission instanceof Response) return admission;
   try {
-    const outcome = await withPaidAiReservation(request, runtime, admission, async () => {
+    const outcome = await withPaidAiReservation(request, runtime, admission, async (invoke) => {
       if (request.signal.aborted) return { canceled: true as const };
       const provider = createProvider();
-      return provider ? { result: await transcribeArchitectureAudio(input, provider, request.signal) } : { unavailable: true as const };
+      if (!provider) return { unavailable: true as const };
+      return { result: await transcribeArchitectureAudio(input, {
+        transcribe: (audio, signal) => invoke(() => provider.transcribe(audio, signal)),
+      }, request.signal) };
     });
     if (outcome.canceled || request.signal.aborted || "canceled" in outcome.value) return errorResponse("transcription-canceled");
     if ("unavailable" in outcome.value) return errorResponse("configuration-unavailable");

@@ -1,3 +1,5 @@
+import type { ProviderResult } from "./provider-result";
+
 import type { ArchitectureProposal } from "./architecture-proposal";
 
 // UTF-16 code units, measured before trimming.
@@ -49,9 +51,7 @@ export type ArchitectureGenerationResult =
   | { ok: false; error: ArchitectureGenerationFailure };
 
 export type ArchitectureGenerationProviderRequest = ArchitectureGenerationRequest;
-export type ArchitectureGenerationProviderResult =
-  | { ok: true; output: unknown }
-  | { ok: false; type: Exclude<ArchitectureGenerationFailureType, "invalid-request"> };
+export type ArchitectureGenerationProviderResult = ProviderResult<Exclude<ArchitectureGenerationFailureType, "invalid-request">>;
 
 export interface ArchitectureGenerationProvider {
   generate(request: ArchitectureGenerationProviderRequest, signal?: AbortSignal): Promise<ArchitectureGenerationProviderResult>;

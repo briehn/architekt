@@ -7,6 +7,8 @@ local t = redis.call('TIME')
 local now = tonumber(t[1]) * 1000 + math.floor(tonumber(t[2]) / 1000)
 local window = tonumber(ARGV[2])
 if redis.call('ZCOUNT', key, now - window + 1, '+inf') >= tonumber(ARGV[1]) then return 'rate-limited' end
+-- Active traffic refreshes the key TTL. Trim scores outside the counted window.
+redis.call('ZREMRANGEBYSCORE', key, '-inf', now - window)
 redis.call('ZADD', key, now, ARGV[3])
 redis.call('PEXPIRE', key, window)
 return 'allowed'
@@ -44,6 +46,8 @@ local seconds = tonumber(t[1])
 local now = seconds * 1000 + math.floor(tonumber(t[2]) / 1000)
 if redis.call('ZCOUNT', iprate, now - tonumber(ipWindow) + 1, '+inf') >= tonumber(ipLimit) or
    redis.call('ZCOUNT', globalrate, now - tonumber(globalWindow) + 1, '+inf') >= tonumber(globalLimit) then return 'rate-limited' end
+redis.call('ZREMRANGEBYSCORE', iprate, '-inf', now - tonumber(ipWindow))
+redis.call('ZREMRANGEBYSCORE', globalrate, '-inf', now - tonumber(globalWindow))
 redis.call('ZADD', iprate, now, nonce)
 redis.call('PEXPIRE', iprate, tonumber(ipWindow))
 redis.call('ZADD', globalrate, now, nonce)
@@ -134,6 +138,8 @@ if redis.call('ZCOUNT', grantConc, now + 1, '+inf') >= tonumber(grantConcLimit) 
 redis.call('HINCRBY', grant, 'used', tonumber(units))
 redis.call('INCRBY', dayKey, tonumber(units))
 redis.call('EXPIREAT', dayKey, (day + 1) * 86400)
+redis.call('ZREMRANGEBYSCORE', grantRate, '-inf', now - tonumber(rateWindow))
+redis.call('ZREMRANGEBYSCORE', globalRate, '-inf', now - tonumber(rateWindow))
 redis.call('ZADD', grantRate, now, member)
 redis.call('PEXPIRE', grantRate, tonumber(rateWindow))
 redis.call('ZADD', globalRate, now, member)

@@ -8,6 +8,24 @@ Run `npm run paid-ai:operator -- enable` to enable admissions after configuratio
 
 For a production namespace, prefix **every** command with `--confirm-production`, for example `npm run paid-ai:operator -- --confirm-production status switch`. An expiring local/preview test namespace should be used first. The CLI requires `VERCEL=1` and `VERCEL_ENV=production` to select production; without those it selects development. Never copy production secrets into a preview environment. The operator command emits no document content or raw Redis errors.
 
-The five-second bounded invite body, Redis deadlines, and 120-second reservation TTL are protective limits, not billing guarantees. Operational units are admission weights: generate 2, transcription 1, review 8; defaults are 24 per grant and 120 per UTC day globally. This does not cap exact OpenAI charges. Use a dedicated provider project with spending limits and alerts. The intended policy releases concurrency on known completion and retains it until expiry when completion is unknown. **R2 blocker** — a caller abort that wins the race retains the slot, but a rejected promise or a typed SDK timeout can release it while remote work may continue. Keep paid AI disabled until injected transport failures, cancellation races and reservation expiry verify the policy across all three routes. Charged units are not refunded after provider execution starts.
+## Settlement
+
+The switch gates new admissions. Disabling it or revoking a grant cannot recall a dispatch. Admission charges the grant and UTC-day counters once, even if the caller leaves before dispatch or provider setup fails. Default weights are 2 for Generate, 1 for Voice and 8 for Grounded Review, with 24 per grant and 120 globally per UTC day. A release or expired reservation changes concurrency only.
+
+| Evidence when the request settles | Concurrency |
+| --- | --- |
+| Canceled before admission | No reservation unless an in-flight admission succeeds |
+| Admitted but no provider invocation, including cancellation or setup failure | Release |
+| Completed transcription or terminal Responses status (`completed`, `failed`, `incomplete`, `cancelled`), even if output validation fails | Release |
+| Explicit SDK request rejection (400, 401, 403, 404, 422 or 429) | Release |
+| Unconfirmed execution, including 408, 5xx, connection loss, unclassified exceptions, nonterminal status or cancellation during the call | Retain until expiry |
+
+The service observes evidence before translating errors. The same public error can represent different outcomes. A failed terminal response and an interrupted connection can both report provider unavailability. An SDK promise settling alone proves nothing about remote completion. The 40-second Generate and Voice deadlines and 60-second Review deadline interrupt local waiting even when the SDK ignores abort. The server makes one settlement decision, ignores later results and never automatically retries a provider call or an uncertain Redis write.
+
+The reservation lifetime starts at admission. It defaults to 120 seconds and must be 90–300 seconds, covering the route duration and bounding recovery. Redis counts only unexpired slots for each grant and globally. Release checks the reservation identity, so a duplicate or stale release cannot free a replacement. If settlement cannot be confirmed, rely on expiry. This bounds local admission pressure. Remote work and billing may continue beyond the deadline or even beyond expiry.
+
+Use a dedicated project and restricted key with [enforced spend limits](https://developers.openai.com/api/docs/guides/spend-limits) and alerts. Enforcement may lag. A billing denial reports unavailable configuration. Investigate before inviting another attempt.
+
+## Disposable verification
 
 The isolated Redis integration suite runs with `ARCHITEKT_TEST_REDIS_REST_URL` and `ARCHITEKT_TEST_REDIS_REST_TOKEN` pointing to a disposable test database: `npx vitest run src/server/paid-ai/paid-ai-redis.integration.test.ts`. It never needs real invite, document, or provider data. The unit suite skips this file when test Redis is unconfigured. It was exercised against an expiring Upstash scratch instance during Slice 2. CI runs the same atomic suite when those two isolated test secrets are configured; otherwise it reports the skip without weakening production behavior.

@@ -1,6 +1,7 @@
 import "server-only";
+import { isBillingDenial, runOpenAIRequest, classifyOpenAIError } from "./openai-execution";
 
-import OpenAI, { toFile, type ClientOptions } from "openai";
+import OpenAI, { type ClientOptions } from "openai";
 import type { Transcription } from "openai/resources/audio/transcriptions";
 import type {
   ArchitectureTranscriptionProvider,
@@ -30,7 +31,7 @@ function normalizeProviderError(error: unknown): ArchitectureTranscriptionProvid
   if (error instanceof OpenAI.APIConnectionTimeoutError) return failed("transcription-timeout");
   if (error instanceof OpenAI.APIConnectionError) return failed("provider-unavailable");
   if (error instanceof OpenAI.APIError) {
-    if (["insufficient_quota", "billing_hard_limit_reached", "billing_not_active"].includes(error.code ?? "")) {
+    if (isBillingDenial(error.code)) {
       return failed("configuration-unavailable");
     }
     if (error.status === 400) return failed("invalid-audio");
@@ -57,39 +58,23 @@ export function createOpenAIArchitectureTranscriptionProvider(
   return {
     async transcribe(input, signal) {
       if (signal.aborted) return failed("transcription-canceled");
-      const deadline = new AbortController();
-      const onAbort = () => deadline.abort();
-      signal.addEventListener("abort", onAbort, { once: true });
-      const timer = setTimeout(() => deadline.abort(), ARCHITECTURE_TRANSCRIPTION_PROVIDER_TIMEOUT_MS);
-      const interrupted = new Promise<never>((_resolve, reject) => {
-        deadline.signal.addEventListener("abort", () => reject(new Error("Transcription interrupted")), { once: true });
-      });
       try {
-        if (signal.aborted) return failed("transcription-canceled");
-        const transcription = async () => {
-          const extension = input.mediaType === "audio/webm" ? "webm" : "mp4";
-          const file = await toFile(input.audio, `architecture-recording.${extension}`, { type: input.mediaType });
-          if (deadline.signal.aborted) throw new Error("Transcription interrupted");
-          return client.audio.transcriptions.create({
+        const extension = input.mediaType === "audio/webm" ? "webm" : "mp4";
+        const file = new File([input.audio.slice()], `architecture-recording.${extension}`, { type: input.mediaType });
+        const response = await runOpenAIRequest(signal, ARCHITECTURE_TRANSCRIPTION_PROVIDER_TIMEOUT_MS, (sdkSignal) =>
+          client.audio.transcriptions.create({
             model: config.model,
             file,
             response_format: "json",
             languages: ["en"],
-          }, { signal: deadline.signal });
-        };
-        const response = await Promise.race([transcription(), interrupted]);
+          }, { signal: sdkSignal }));
         if (signal.aborted) return failed("transcription-canceled");
-        if (deadline.signal.aborted) return failed("transcription-timeout");
         return { ok: true, output: response.text };
       } catch (error) {
         if (signal.aborted) return failed("transcription-canceled");
-        if (deadline.signal.aborted) return failed("transcription-timeout");
         const normalized = normalizeProviderError(error);
-        if (normalized) return normalized;
+        if (normalized) return classifyOpenAIError(error, normalized);
         throw error;
-      } finally {
-        clearTimeout(timer);
-        signal.removeEventListener("abort", onAbort);
       }
     },
   };

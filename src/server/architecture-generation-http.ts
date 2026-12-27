@@ -52,11 +52,13 @@ export async function handleArchitectureGenerationPost(
   const admission = await admitPaidAi(request, runtime, "generate");
   if (admission instanceof Response) return admission;
   try {
-    const result = await withPaidAiReservation(request, runtime, admission, async () => {
+    const result = await withPaidAiReservation(request, runtime, admission, async (invoke) => {
       if (request.signal.aborted) return { canceled: true as const };
       const provider = createProvider();
       if (!provider) return { unavailable: true as const };
-      return { generated: await generateArchitecture(parsed, provider, request.signal) };
+      return { generated: await generateArchitecture(parsed, {
+        generate: (input, signal) => invoke(() => provider.generate(input, signal)),
+      }, request.signal) };
     });
     if (result.canceled || request.signal.aborted || "canceled" in result.value) return transportError(499, "request-canceled", "Request canceled.");
     if ("unavailable" in result.value) return errorResponse("configuration-unavailable");

@@ -1,3 +1,5 @@
+import type { ProviderResult } from "../provider-result";
+
 import type { ArchitectureAnalysis, ArchitectureFinding, ArchitectureFindingDescription } from "../architecture-analysis/architecture-analysis";
 import type { DesignContext, DesignContextField } from "../design-context";
 import type { ArchitectureBoundary } from "../../domain/architecture-boundary";
@@ -88,11 +90,9 @@ export type ArchitectureReviewResult =
   | Readonly<{ ok: true; review: ArchitectureReview; snapshot: ArchitectureReviewSnapshot }>
   | Readonly<{ ok: false; error: ArchitectureReviewFailure }>;
 
-export type ArchitectureReviewProviderResult =
-  | Readonly<{ ok: true; output: unknown }>
-  | Readonly<{ ok: false; type: "configuration-unavailable" | "review-timeout" | "review-canceled" |
+export type ArchitectureReviewProviderResult = ProviderResult<"configuration-unavailable" | "review-timeout" | "review-canceled" |
     "review-rate-limited" | "provider-unavailable" | "provider-refused" | "provider-incomplete" |
-    "invalid-provider-result" | "review-failed" }>;
+    "invalid-provider-result" | "review-failed">;
 
 export interface ArchitectureReviewProvider {
   review(catalog: ReviewEvidenceCatalog, signal: AbortSignal): Promise<ArchitectureReviewProviderResult>;
