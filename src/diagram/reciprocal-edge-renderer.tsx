@@ -1,6 +1,7 @@
 import { BaseEdge, type EdgeProps } from "@xyflow/react";
 
 import type { ArchitectureFlowEdge } from "./react-flow-adapter";
+import type { Wire } from "./wire-layout";
 import { getReciprocalEdgePath } from "./reciprocal-edge-geometry";
 
 export const RECIPROCAL_EDGE_TYPE = "reciprocal";
@@ -28,6 +29,7 @@ export function withReciprocalEdgeTypes(
 }
 
 export function ReciprocalArchitectureEdge({
+  data,
   sourceX,
   sourceY,
   targetX,
@@ -42,8 +44,8 @@ export function ReciprocalArchitectureEdge({
   labelBgStyle,
   labelBgPadding,
   labelBgBorderRadius,
-}: EdgeProps<ArchitectureFlowEdge>) {
-  const { path, labelX, labelY } = getReciprocalEdgePath({
+}: EdgeProps<ArchitectureFlowEdge> & { data?: { wire?: Wire } }) {
+  const { path, labelX, labelY } = data?.wire ?? getReciprocalEdgePath({
     sourceX,
     sourceY,
     targetX,
@@ -52,7 +54,8 @@ export function ReciprocalArchitectureEdge({
     targetPosition,
   });
 
-  return (
+  const caption = data?.wire?.caption;
+  return <>
     <BaseEdge
       path={path}
       labelX={labelX}
@@ -66,5 +69,7 @@ export function ReciprocalArchitectureEdge({
       labelBgPadding={labelBgPadding}
       labelBgBorderRadius={labelBgBorderRadius}
     />
-  );
+    {caption?.text && <text className="wire-caption" x={caption.x} y={caption.y}
+      textAnchor="middle" dominantBaseline="central" aria-hidden="true">{caption.text}</text>}
+  </>;
 }

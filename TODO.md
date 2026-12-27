@@ -7,12 +7,13 @@
 
 ## Open gates
 
-* [ ] **R2A engineering acceptance.** Local candidate covers provider settlement, admission failures and response headers. Review the [settlement policy](docs/paid-ai-operator.md#settlement) and local verification before publication. Deployed headers, live Redis and paid calls remain R2B gates.
-* [ ] **R2B activation.** Separately approve infrastructure, credentials, spending and deployed acceptance. Keep the editor public and funded AI invite-only.
-* [ ] **M1 mobile Fit.** Open a panel on a narrow screen and immediately choose Fit before the canvas resize notification. The old height can leave content hidden. Repeating Fit after the panel opens restores visibility without changing the document. Fix this deterministically and add a regression test for the first Fit using visible bounds without moving the camera just because a panel opened.
-* [ ] **Workbench usability.** Guide beginners through a first useful edit, reveal advanced controls in context and refine the visual identity.
+* [x] **R2A publication.** [PR #3](https://github.com/briehn/architekt/pull/3) merged at `aeea09e47161fba50b0154288b3102addfc6ea85`. [Master CI](https://github.com/briehn/architekt/actions/runs/52082473492) passed. Public deployment still serves R1.
+* [ ] **R2B activation deferred indefinitely.** Keep funded AI disabled. This work does not gate M1.
+* [x] **M1A direction accepted.** Switchboard with optional guided practice and an expandable library.
+* [ ] **M1B local acceptance.** Implemented first-command Fit and synchronous panel focus, selection-aware inspection and search, Switchboard drawing and responsive tools, isolated practice and a dismissible lesson. Review the local implementation and integrated evidence. The historical CI bounding-box failure has no confirmed cause.
+* [ ] **M1C publication and deployment.** After acceptance and authorization, publish and verify the exact merged R2A + M1B tree. Follow the release runbook through Preview, staged production, promotion and recovery checks.
 * [ ] **Future visualization.** Explore request lifecycles and workloads separately from static Analysis.
-* [ ] **Before traffic overlays** Resolve overlapping edge labels. Include the 20-component, 27-connection fixture, reciprocal paths, crossings, group headers, long labels, focus, zoom and exports. Fit is an overview. Detailed inspection at low zoom remains a separate usability concern.
+* [ ] **Before traffic overlays** Reassess remaining crossings, occlusion and full export labels in crowded drawings. M1B adds fan separation, deterministic caption placement, zoom-based suppression and inspection. Prior completed milestones below describe their original behavior.
 
 ## Public demo hardening history
 

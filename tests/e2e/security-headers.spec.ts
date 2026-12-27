@@ -1,3 +1,4 @@
+import { seedWorkspace } from "./saved-workspace";
 import { expect, test } from "@playwright/test";
 
 test("workbench and API carry the framing, MIME and privacy policy without blocking Voice", async ({ page }) => {
@@ -5,6 +6,7 @@ test("workbench and API carry the framing, MIME and privacy policy without block
   page.on("console", (message) => {
     if (/Content Security Policy|Permissions Policy violation/i.test(message.text())) violations.push(message.text());
   });
+  await seedWorkspace(page);
   const response = await page.goto("/");
   expect(response?.status()).toBe(200);
   const api = await page.request.get("/api/ai-access/status");
@@ -17,6 +19,7 @@ test("workbench and API carry the framing, MIME and privacy policy without block
     expect(headers["content-security-policy"]).toBe("frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'");
   }
   await expect(page.locator(".react-flow__node-architekt")).toHaveCount(2);
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByRole("button", { name: "Add Service component" }).click();
   await expect(page.locator(".react-flow__node-architekt")).toHaveCount(3);
   const allowed = await page.evaluate(() => {

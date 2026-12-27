@@ -1,3 +1,4 @@
+import { seedWorkspace } from "./saved-workspace";
 import { expect, test, type Page } from "@playwright/test";
 
 test.beforeEach(async ({ page }) => {
@@ -55,6 +56,7 @@ test("context-only brief saves, survives refresh, and remains one Undo step", as
 });
 
 test("limits validate without truncating title or narrative text", async ({ page }) => {
+  await seedWorkspace(page);
   await page.goto("/");
   await titleButton(page).click();
   const title = brief(page).getByRole("textbox", { name: "Title" });
@@ -79,6 +81,7 @@ test("limits validate without truncating title or narrative text", async ({ page
 });
 
 test("dirty draft requires explicit discard for close, switch, and Escape; Cancel is local", async ({ page }) => {
+  await seedWorkspace(page);
   await page.goto("/");
   await titleButton(page).click();
   const title = brief(page).getByRole("textbox", { name: "Title" });
@@ -107,6 +110,7 @@ test("dirty draft requires explicit discard for close, switch, and Escape; Cance
 });
 
 test("external Undo/Redo refreshes clean drafts and protects dirty drafts", async ({ page }) => {
+  await seedWorkspace(page);
   await page.goto("/");
   await titleButton(page).click();
   const title = brief(page).getByRole("textbox", { name: "Title" });
@@ -136,6 +140,7 @@ test("external Undo/Redo refreshes clean drafts and protects dirty drafts", asyn
 test("narrow dark brief stays in the lower sheet with no horizontal overflow", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: "dark" });
+  await seedWorkspace(page);
   await page.goto("/");
   await titleButton(page).click();
   await expect(brief(page)).toBeVisible();
@@ -197,6 +202,7 @@ test("AI review keeps the Design Brief across Discard, Apply, and Undo", async (
       assumptions: [],
     }),
   }));
+  await seedWorkspace(page);
   await page.goto("/");
   await titleButton(page).click();
   await brief(page).getByRole("textbox", { name: "Title" }).fill("My brief");
@@ -234,6 +240,7 @@ test("AI error and Cancel leave a saved brief untouched", async ({ page }) => {
       // The browser can close the aborted request before the mock responds.
     }
   });
+  await seedWorkspace(page);
   await page.goto("/");
   await titleButton(page).click();
   await brief(page).getByRole("textbox", { name: "Title" }).fill("Saved brief");
@@ -251,6 +258,7 @@ test("AI error and Cancel leave a saved brief untouched", async ({ page }) => {
 });
 
 test("node and boundary drag transactions disable Save without losing the draft", async ({ page }) => {
+  await seedWorkspace(page);
   await page.goto("/");
   await titleButton(page).click();
   const title = brief(page).getByRole("textbox", { name: "Title" });
@@ -268,6 +276,7 @@ test("node and boundary drag transactions disable Save without losing the draft"
   await expect(brief(page).getByRole("button", { name: "Save brief" })).toBeEnabled();
   await brief(page).getByRole("button", { name: "Save brief" }).click();
 
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByRole("button", { name: "Create boundary" }).click();
   await page.getByRole("textbox", { name: "Name" }).fill("Core");
   await page.getByRole("checkbox").first().check();

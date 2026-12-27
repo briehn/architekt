@@ -28,6 +28,14 @@ The Workbench action discloses: “Sends the modeled architecture and saved Desi
 
 Users model systems with Generic, Client, Service, Database, Cache, Queue, Gateway, Storage, and External service components. Directional connections can be classified as Generic, Request/response, Async messaging, Streaming, or Data access. The architecture canvas is the visual focus of the workspace.
 
+## First use and inspection
+
+Switchboard is the local M1B candidate. The current public release predates this experience. Resolve browser storage first. Only a missing document offers the example or blank choice. Starting blank saves an empty document. Preserve saved empty work and Brief-only documents. Storage failure or invalid data uses the existing memory-only or recovery path.
+
+Examples opens an independently editable, in-memory URL shortener. An optional authored lesson asks whether redirects should wait for analytics. It connects the cache and database lookup to the asynchronous reporting tradeoff, an explicit removal and Undo, and the saved Brief. The guide flags divergence from the original. Practice has independent history and exports. Leaving or reloading discards the copy. Returning restores the workspace. The regular workspace owns imports and AI tools.
+
+The canvas, searchable Structure and contextual inspector share one document. Use domain IDs to disambiguate repeated names where necessary. Selecting a component reveals its role, membership and incoming and outgoing neighbors. A directed relationship exposes both endpoints and any modeled reverse link. Use Focus for detail and Fit view for an overview. Analysis explains its coverage even when there are no findings. It cannot establish runtime correctness or capacity.
+
 ## Capabilities and Constraints
 
 - `ArchitectureGraph` is the canonical source of truth for architecture structure. `DesignContext` is separate, document-level user-authored reasoning, not a graph fact or an Analysis input.
@@ -37,16 +45,16 @@ Users model systems with Generic, Client, Service, Database, Cache, Queue, Gatew
 - With at least one component, the dock can export the complete rendered diagram as a local, stable-light PNG. Export ignores the current pan, zoom, theme, and viewport; it omits grid and editor overlays. The preferred resolution is 2 output pixels per diagram pixel, reduced when needed to keep the whole image within 8192 pixels per side and 16,777,216 total pixels. PNG is for presentation, not import or canonical state; no server or provider receives the image.
 - Portable Documents is complete: JSON is the canonical machine-readable format; Markdown and PNG are derived human-facing exports. Export does not edit the document or history. Actual downloads and a 100-component/200-connection PNG were accepted in installed Windows Chrome, Edge, and Brave; other browser platforms were not part of this acceptance.
 - New components are created directly from a compact, type-first picker. Each action assigns its chosen kind and a deterministic generated name such as `Service`, `Service 2`, or `Database`; users rename components later through the existing list or canvas rename flows.
-- Existing component kinds are edited from the component list. The canvas shows a read-only kind icon and label; canvas double-click remains dedicated to rename.
+- Edit kinds in the inspector or Structure. The pictogram supplements a visible type label. Double-click a component to rename it.
 - Generic represents migrated or intentionally unclassified components. V1 saved workspaces restore their previously untyped components as Generic.
 - Component kinds classify the architecture for understanding and future analysis; they do not currently restrict connections.
-- New connections begin as Generic so users are never forced to claim information they do not know. Existing connection kinds are edited immediately from compact native selects in the connection list; there is no post-create modal or canvas edge editor.
+- A connection starts as Generic. Use the inspector or Structure to classify it. The inspector also offers an explicit source-to-destination form.
 - Components offer shared connection anchors on all four sides. Attachment adapts to relative geometry, independently of canonical source-to-target direction; multiple edges may share a side.
 - Native drag and two-step click/tap creation use the same canvas anchors as keyboard creation. The first activated component is the source and the second is the destination. Selecting another side of the pending source changes only the start affordance. Escape or an empty-canvas click cancels pending creation without editing the graph.
 - Keyboard users Tab to one anchor per node, choose a side with arrow keys, and use Enter/Space to start or complete a connection. Focus may leave the canvas without cancelling the pending source; there is no focus trap.
-- Reciprocal connections share one visual center path with an arrowhead at each end; each canonical direction retains its own semantic label and accessible description. Adaptive sides are visual only, not named ports or modeled interfaces. Keyboard, touch, focus, and DOM semantics have been manually checked; actual screen-reader speech has not been verified.
+- Reciprocal directions have separate paths, arrows and accessible descriptions. Side choices and fan offsets are presentation details. At overview zoom on touch screens, select the component first to reveal its connection targets.
 - Connection semantics describe the architectural relationship rather than its transport: Generic is intentionally unclassified, Request/response is a directed interaction that expects a response, Async messaging is decoupled message delivery, Streaming is an ongoing flow of values or events, and Data access is a read/write relationship with a data-holding component.
-- Generic connections remain canonical, persisted, accessible, and editable but have no visible canvas label. Request/response, Async messaging, Streaming, and Data access use concise visible edge labels.
+- Generic has no visible caption. Other types use compact captions where space permits. Every relationship retains a full accessible description, a Structure row and an inspector even when the caption is hidden.
 - Connection semantics classify intent without restricting valid topology. Any supported kind can describe any structurally valid directional connection, and Request/response does not imply a reverse edge.
 - Protocols and arbitrary free-form connection annotations are not supported yet. They remain separate future product decisions rather than being inferred from semantic kind.
 - React Flow is a renderer only; it is never canonical application state.

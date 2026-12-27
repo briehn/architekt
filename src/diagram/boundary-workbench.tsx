@@ -101,6 +101,9 @@ export function BoundaryMembershipSelect({ componentName, componentId, boundarie
 }
 
 type DetailsProps = Readonly<{
+  onInspect?(id: ComponentId): void;
+  displayName?(id: ComponentId): string;
+  onFocus?(): void;
   boundary: ArchitectureBoundary;
   graph: ArchitectureGraph;
   disabled: boolean;
@@ -111,8 +114,8 @@ type DetailsProps = Readonly<{
   onRemove(componentId: ComponentId): BoundaryEditResult;
 }>;
 
-export function BoundaryDetails({ boundary, graph, disabled, onBack, onRename, onDelete, onAssign, onRemove }: DetailsProps) {
-  const renameTriggerRef = useRef<HTMLButtonElement | null>(null);
+export function BoundaryDetails({ onInspect, displayName, onFocus, boundary, graph, disabled, onBack, onRename, onDelete, onAssign, onRemove }: DetailsProps) {
+  const restoreRenameFocus = useRef(false);
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(boundary.name);
   const [candidateId, setCandidateId] = useState<ComponentId | "">("");
@@ -125,7 +128,7 @@ export function BoundaryDetails({ boundary, graph, disabled, onBack, onRename, o
     event.preventDefault();
     if (disabled) return;
     const result = onRename(name);
-    if (result.ok) { setRenaming(false); setError(null); window.requestAnimationFrame(() => renameTriggerRef.current?.focus()); }
+    if (result.ok) { setRenaming(false); setError(null); restoreRenameFocus.current = true; }
     else setError(result.message);
   }
 
@@ -139,13 +142,20 @@ export function BoundaryDetails({ boundary, graph, disabled, onBack, onRename, o
       {renaming ? (
         <form className="space-y-2" onSubmit={rename}>
           <label className="block text-sm font-medium text-text-primary" htmlFor="boundary-rename-name">Boundary name</label>
-          <input aria-describedby={error ? "boundary-details-error" : undefined} aria-invalid={error ? true : undefined} autoFocus className={fieldClass} id="boundary-rename-name" onChange={(event) => { setName(event.target.value); setError(null); }} onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); setName(boundary.name); setRenaming(false); setError(null); window.requestAnimationFrame(() => renameTriggerRef.current?.focus()); } }} value={name} />
-          <div className="flex gap-2"><button className={actionClass} disabled={disabled} type="submit">Save name</button><button className={quietButtonClass} onClick={() => { setName(boundary.name); setRenaming(false); setError(null); window.requestAnimationFrame(() => renameTriggerRef.current?.focus()); }} type="button">Cancel</button></div>
+          <input aria-describedby={error ? "boundary-details-error" : undefined} aria-invalid={error ? true : undefined} autoFocus className={fieldClass} id="boundary-rename-name" onChange={(event) => { setName(event.target.value); setError(null); }} onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); setName(boundary.name); setRenaming(false); setError(null); restoreRenameFocus.current = true; } }} value={name} />
+          <div className="flex gap-2"><button className={actionClass} disabled={disabled} type="submit">Save name</button><button className={quietButtonClass} onClick={() => { setName(boundary.name); setRenaming(false); setError(null); restoreRenameFocus.current = true; }} type="button">Cancel</button></div>
         </form>
-      ) : <button className={quietButtonClass} disabled={disabled} onClick={() => { setName(boundary.name); setRenaming(true); }} ref={renameTriggerRef} type="button">Rename boundary</button>}
+      ) : <button className={quietButtonClass} disabled={disabled} onClick={() => { setName(boundary.name); setRenaming(true); }} ref={element => {
+          if (element && restoreRenameFocus.current) {
+            restoreRenameFocus.current = false;
+            element.focus();
+          }
+        }} type="button">Rename boundary</button>}
       <section>
-        <h4 className="text-sm font-semibold text-text-primary">Members</h4>
-        {members.length === 0 ? <p className="mt-1 text-sm text-text-muted">No members yet.</p> : <ul className="mt-1 max-h-48 divide-y divide-border/60 overflow-y-auto" aria-label="Boundary members">{members.map((component) => <li className="flex min-w-0 items-center gap-2 py-1" key={component.id}><span className="min-w-0 flex-1 break-words text-sm text-text-primary">{component.name}</span><button aria-label={`Remove ${component.name} from ${boundary.name}`} className={quietButtonClass} disabled={disabled} onClick={() => { const result = onRemove(component.id); if (!result.ok) setError(result.message); }} type="button">Remove</button></li>)}</ul>}
+        <p className="text-sm text-text-secondary">A boundary groups related components. It does not enforce isolation or change their connections.</p>
+      {members.length > 0 && onFocus && <button className="tool" type="button" onClick={onFocus}>Focus group</button>}
+      <h4 className="text-sm font-semibold text-text-primary">Members</h4>
+        {members.length === 0 ? <p className="mt-1 text-sm text-text-muted">No members yet.</p> : <ul className="mt-1 max-h-48 divide-y divide-border/60 overflow-y-auto" aria-label="Boundary members">{members.map((component) => <li className="flex min-w-0 items-center gap-2 py-1" key={component.id}><button className="object-row" type="button" onClick={() => onInspect?.(component.id)}>{displayName?.(component.id) ?? component.name}</button><button aria-label={`Remove ${component.name} from ${boundary.name}`} className={quietButtonClass} disabled={disabled} onClick={() => { const result = onRemove(component.id); if (!result.ok) setError(result.message); }} type="button">Remove</button></li>)}</ul>}
       </section>
       {candidates.length > 0 ? <div className="space-y-2">
         <label className="block text-sm font-medium text-text-primary" htmlFor="boundary-add-member">Add or transfer component</label>

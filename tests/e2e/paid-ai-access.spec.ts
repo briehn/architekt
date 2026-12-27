@@ -1,3 +1,4 @@
+import { seedWorkspace } from "./saved-workspace";
 import { expect, test } from "@playwright/test";
 
 const proposal = { components: [{ ref: "api", name: "API Service", kind: "service" }], connections: [],
@@ -17,7 +18,9 @@ test("public editor remains usable; invite enables Generate; denial and logout p
     generateRequests++;
     return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(proposal) });
   });
+  await seedWorkspace(page);
   await page.goto("/");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByRole("button", { name: "Add Service component" }).click();
   await expect(page.locator(".react-flow__node-architekt")).toHaveCount(3);
   await expect(page.getByRole("button", { name: "Undo" })).toBeEnabled();
@@ -59,6 +62,7 @@ test("narrow dark Workbench keeps access UI and manual actions usable", async ({
   await page.emulateMedia({ colorScheme: "dark" });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.route("**/api/ai-access/status", (route) => route.fulfill({ status: 200, contentType: "application/json", body: '{"status":"access-required"}' }));
+  await seedWorkspace(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Review", exact: true }).click();
   const dock = page.getByRole("complementary", { name: "Review utility panel" });
@@ -77,6 +81,7 @@ test("a paid admission denial updates access guidance without erasing the prompt
     return route.fulfill({ status: 429, contentType: "application/json", body: JSON.stringify({ error: {
       type: "concurrency-limited", message: "unsafe server copy" } }) });
   });
+  await seedWorkspace(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Generate architecture" }).click();
   const dock = page.getByRole("complementary", { name: "AI utility panel" });
@@ -97,6 +102,7 @@ test("missing access never requests the microphone", async ({ page }) => {
     } });
   });
   await page.route("**/api/ai-access/status", (route) => route.fulfill({ status: 200, contentType: "application/json", body: '{"status":"access-required"}' }));
+  await seedWorkspace(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Generate architecture" }).click();
   await expect(page.getByRole("complementary", { name: "AI utility panel" }).getByRole("button", { name: "Speak" })).toBeDisabled();
@@ -116,6 +122,7 @@ test("Review requires access, then an enabled session can request a grounded dra
       statedContext: [], tradeoffs: [], questions: [{ question: "What traffic is expected?", evidence: [{ type: "component", id: component.id }] }],
     } }) });
   });
+  await seedWorkspace(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Review", exact: true }).click();
   const dock = page.getByRole("complementary", { name: "Review utility panel" });
@@ -134,6 +141,7 @@ test("quota and global denials keep manual document export available", async ({ 
   await page.route("**/api/ai-access/status", (route) => route.fulfill({ status: 200, contentType: "application/json", body: '{"status":"enabled"}' }));
   await page.route("**/api/architecture/generate", (route) => route.fulfill({ status: denial === "grant-allowance-exhausted" ? 429 : 503,
     contentType: "application/json", body: JSON.stringify({ error: { type: denial, message: "unsafe internal detail" } }) }));
+  await seedWorkspace(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Generate architecture" }).click();
   const dock = page.getByRole("complementary", { name: "AI utility panel" });
