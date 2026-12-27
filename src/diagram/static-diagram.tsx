@@ -2,6 +2,7 @@
 
 import { FrameDrawing, type FrameRequest } from "./frame-drawing";
 import { Minus, Plus } from "lucide-react";
+import type { PathEmphasis } from "../application/request-exploration";
 import { planWires } from "./wire-layout";
 import { useEffect, useMemo, useRef, type CSSProperties } from "react";
 import {
@@ -129,6 +130,7 @@ type StaticDiagramProps = {
   onInspectBoundary?(id: BoundaryId): void;
   onClearInspection?(): void;
   selectedConnectionId?: ConnectionId | null;
+  emphasis?: PathEmphasis;
   selectedBoundaryId?: BoundaryId | null;
   selectedComponentIds?: ReadonlySet<ComponentId>;
   onSelectedNodesDelete?(componentIds: readonly ComponentId[]): void;
@@ -213,6 +215,7 @@ export function StaticDiagram({
   nodes,
   edges,
   boundaryNodes = [],
+  emphasis,
   onInspectComponent, onInspectConnection, onInspectBoundary, onClearInspection, selectedConnectionId,
   selectedBoundaryId = null,
   selectedComponentIds = new Set(),
@@ -269,6 +272,7 @@ export function StaticDiagram({
   const architektNodes: ArchitektFlowNode[] = nodes.map((node) => ({
     ...node,
     selected: selectedComponentIds.has(node.data.componentId),
+    className: emphasis ? `path-${emphasis.components.get(node.data.componentId) ?? "other"}` : node.className,
     connectable: node.connectable !== false && node.id !== activeRenameComponentId,
     ariaLabel: getArchitectureNodeAccessibleLabel(
       node.data.name,
@@ -319,15 +323,27 @@ export function StaticDiagram({
     nodes, boundaryNodes,
   ), [edges, nodes, boundaryNodes]);
   const architektEdges = useMemo(() => wires.map(edge => {
-    const incident = selectedComponentIds.has(edge.source as ComponentId) || selectedComponentIds.has(edge.target as ComponentId);
+    const incident = !emphasis && (selectedComponentIds.has(edge.source as ComponentId) || selectedComponentIds.has(edge.target as ComponentId));
+    const state = emphasis?.links.get(edge.id as ConnectionId);
+    const active = state === "current";
+    const selected = edge.id === selectedConnectionId;
+    const priority = active || (!emphasis && selected);
+    const detour = state && edge.data.wire.detour;
     return {
-      ...edge, selected: edge.id === selectedConnectionId, selectable: false, deletable: false,
-      className: [incident ? "incident" : "", edge.data.wire.crowded ? "crowded" : ""].join(" "),
+      ...edge, selected, selectable: false, deletable: false,
+      ...(detour && { data: { ...edge.data, wire: { ...edge.data.wire, ...detour } } }),
+      className: [
+        incident && "incident", (detour ?? edge.data.wire).crowded && "crowded", priority && "wire-priority",
+        emphasis && `path-${state ?? "other"}`,
+      ].filter(Boolean).join(" "),
+      ...(active && typeof edge.markerEnd === "object" ? {
+        markerEnd: { ...edge.markerEnd, color: "var(--accent-ink)", markerUnits: "userSpaceOnUse", width: 31, height: 31 },
+      } : {}),
     };
-  }), [wires, selectedConnectionId, selectedComponentIds]);
+  }), [wires, selectedConnectionId, selectedComponentIds, emphasis]);
 
   return (
-    <div ref={pane} className="architekt-diagram h-full min-h-0 w-full"
+    <div ref={pane} data-path-phase={emphasis?.phase} className="architekt-diagram h-full min-h-0 w-full"
       onKeyDownCapture={event => {
         if (event.key !== "Enter" || !(event.target instanceof Element)) return;
         const target = event.target;

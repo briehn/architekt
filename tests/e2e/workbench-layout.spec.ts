@@ -38,6 +38,41 @@ test("Fit includes the top boundary header and bottom row of a dense diagram", a
   await checkFit(page, 320, dense.nodePositions);
 });
 
+test("a temporary path clears the intervening row and preserves all links on a dense grouped drawing", async ({ page }) => {
+  const dense = groupedDiagram();
+  await loadDiagram(page, dense);
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const saved = () => page.evaluate(() => localStorage.getItem("architekt:architecture-editor"));
+  const before = await saved();
+  await button("Structure").click();
+  await button("Inspect Service 1 to Service 2").click();
+  await button("Start temporary path").click();
+  await page.getByLabel("Add a link from Service 2").selectOption("c2");
+  await page.getByLabel("Add a link from Service 3").selectOption("c3");
+  await button("Fit view").click();
+  const current = page.locator(".react-flow__edge.path-current");
+  await expect(current).toHaveAccessibleName("Service 3 to Service 4, Request/response");
+  await expect(page.locator(".react-flow__edge.path-past")).toHaveCount(2);
+  await expect(current.locator(".wire-caption")).toHaveCSS("opacity", "1");
+  await expect(page.locator(".react-flow__edge")).toHaveCount(27);
+  const obscured = await current.locator(".react-flow__edge-path").evaluate(element => {
+    const path = element as SVGPathElement;
+    const boxes = [...document.querySelectorAll(".react-flow__node-architekt")].map(node => node.getBoundingClientRect());
+    for (let i = 0; i < path.getTotalLength(); i += 5) {
+      const p = path.getPointAtLength(i).matrixTransform(path.getScreenCTM()!);
+      if (boxes.some(b => p.x > b.left && p.x < b.right && p.y > b.top && p.y < b.bottom)) return true;
+    }
+    return false;
+  });
+  expect(obscured).toBe(false);
+  await button("Previous step").click();
+  await expect(current).toHaveAttribute("data-id", "c2");
+  await button("Exit exploration").click();
+  await expect(button("Structure")).toBeFocused();
+  await expect(button("Undo")).toBeDisabled();
+  expect(await saved()).toBe(before);
+});
+
 async function checkFit(page: Page, width: number, positions: typeof demo.nodePositions) {
   const viewport = page.locator(".react-flow__viewport");
   const button = (name: string) => page.getByRole("button", { name, exact: true });

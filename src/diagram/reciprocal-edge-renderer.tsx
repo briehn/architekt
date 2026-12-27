@@ -56,6 +56,7 @@ export function ReciprocalArchitectureEdge({
 
   const caption = data?.wire?.caption;
   return <>
+    {data?.wire && <path d={path} className="wire-clearance" fill="none" stroke="none" pointerEvents="none" aria-hidden="true"/>}
     <BaseEdge
       path={path}
       labelX={labelX}

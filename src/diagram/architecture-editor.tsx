@@ -12,7 +12,11 @@ import {
 import type { Connection, NodeChange } from "@xyflow/react";
 import { ChartNoAxesCombined, ClipboardList, FileText, LayoutGrid, ListTree, Maximize2, PanelsTopLeft, PanelRightClose, Redo2, Sparkles, Undo2, X } from "lucide-react";
 
-import { BookOpen } from "lucide-react";
+import { BookOpen, Route } from "lucide-react";
+import { resolveOperationPath, stepComponents, supportsRequestLink } from "../domain/request-operation";
+import { pathEmphasis, startExploration, startTemporaryPath, type Exploration } from "../application/request-exploration";
+import { resolveShortLink } from "../application/resolve-short-link";
+import { PathAction, RequestMenu, RequestPanel } from "./request-panel";
 import { Brand, GettingStarted, Lesson, loadPracticeDocument, practiceChanged } from "./practice";
 import { ComponentMark } from "./component-mark";
 import { Inspector } from "./object-inspector";
@@ -275,7 +279,7 @@ type ArchitectureEditorViewState = WorkspaceState | (EditableArchitectureEditorV
   readonly workspace: Exclude<WorkspaceState, { status: "loading" }>;
 });
 
-type UtilityDockView = "inspect" | "examples" | "structure" | "analysis" | "review" | "ai" | "design-brief" | "document-import" | "boundary-create" | "boundary-details" | null;
+type UtilityDockView = "requests" | "inspect" | "examples" | "structure" | "analysis" | "review" | "ai" | "design-brief" | "document-import" | "boundary-create" | "boundary-details" | null;
 
 export type RenameDraft = Readonly<{
   componentId: ComponentId;
@@ -665,6 +669,11 @@ export function ArchitectureEditor() {
   const [selectedBoundaryId, setSelectedBoundaryId] = useState<BoundaryId | null>(null);
   const [selectedConnectionId, setSelectedConnectionId] = useState<ConnectionId | null>(null);
   const [query, setQuery] = useState("");
+  const [exploration, setExploration] = useState<Exploration | null>(null);
+  const requestsToggleRef = useRef<HTMLButtonElement | null>(null);
+  // Imports may reuse every ID. Remember replacement transitions weakly
+  // so Undo/Redo cannot bind a new temporary path to the old document.
+  const replacements = useRef(new WeakMap<ArchitectureGraph, WeakSet<ArchitectureGraph>>());
   const [dockView, setDockView] = useState<UtilityDockView>(null);
   const aiAccess = useArchitectureAiAccess();
   const [designBriefSession, setDesignBriefSession] = useState<DesignBriefSession | null>(null);
@@ -952,6 +961,13 @@ export function ArchitectureEditor() {
         return false;
       }
 
+      const { past, present, future } = latestViewState.history;
+      const before = action === "undo" ? past.at(-1) : present;
+      const after = action === "undo" ? present : future[0];
+      if (before && after && replacements.current.get(after.graph)?.has(before.graph)) {
+        setExploration(null);
+        setDockView(view => view === "requests" ? null : view);
+      }
       setPendingPointerConnectionSource(null);
       setSelectedCanvasComponentIds(new Set());
       setSelectedBoundaryId(null);
@@ -1015,6 +1031,12 @@ export function ArchitectureEditor() {
     };
   }, [navigateHistory, pendingPointerConnectionSource, renameSession]);
 
+  const exitExploration = useCallback(() => {
+    setExploration(null);
+    setDockView(null);
+    (exploration?.temporary ? structureToggleRef : requestsToggleRef).current?.focus();
+  }, [exploration]);
+
   useEffect(() => {
     function closeActiveSheetOnEscape(event: KeyboardEvent) {
       if (event.key !== "Escape" || event.defaultPrevented) return;
@@ -1030,7 +1052,9 @@ export function ArchitectureEditor() {
         if (!confirmDiscardDesignBrief()) return;
         setDockView(null);
         setDesignBriefSession(null);
-        if (dockView === "boundary-create") {
+        if (dockView === "requests") {
+          exitExploration();
+        } else if (dockView === "boundary-create") {
           creationToggleRef.current?.focus();
         } else {
           (dockView === "examples" ? examplesToggleRef : dockView === "ai" ? generationToggleRef : dockView === "review" ? reviewToggleRef : dockView === "analysis" ? analysisToggleRef : dockView === "design-brief" || dockView === "document-import" ? designBriefToggleRef : structureToggleRef).current?.focus();
@@ -1040,7 +1064,7 @@ export function ArchitectureEditor() {
 
     window.addEventListener("keydown", closeActiveSheetOnEscape);
     return () => window.removeEventListener("keydown", closeActiveSheetOnEscape);
-  }, [creationLibraryIsOpen, dockView, confirmDiscardDesignBrief, guardVoiceDockExit]);
+  }, [creationLibraryIsOpen, dockView, confirmDiscardDesignBrief, guardVoiceDockExit, exitExploration]);
 
   const persistEditorState = useCallback(
     (editorStateToSave: ArchitectureEditorState) => {
@@ -1199,6 +1223,12 @@ export function ArchitectureEditor() {
   }, [autosaveGraph, autosaveNodePositions, autosaveDesignContext, persistEditorState]);
 
   const currentDocument = viewState.status === "loading" ? null : viewState.history.present;
+  const activeGraph = currentDocument?.graph;
+  const resolution = useMemo(() => activeGraph && exploration
+    ? resolveOperationPath(activeGraph, exploration.operation, exploration.choice) : null,
+    [activeGraph, exploration]);
+  const emphasis = useMemo(() => exploration && resolution?.ok && dockView === "requests"
+    ? pathEmphasis(resolution.path, exploration.index) : undefined, [exploration, resolution, dockView]);
   const drawing = useMemo(() => {
     if (!currentDocument) return null;
     const { graph, nodePositions, nodeMeasurements } = currentDocument;
@@ -1225,7 +1255,8 @@ export function ArchitectureEditor() {
 
   const practice = viewState.status === "practice" ? viewState : null;
   const { history, connectionRejection } = viewState;
-  if (frameRequest && !frameIsCurrent(frameRequest, history.present)) setFrameRequest(null);
+  if (frameRequest && (!frameIsCurrent(frameRequest, history.present) ||
+    (frameRequest.reveal && dockView !== "requests"))) setFrameRequest(null);
   const editorState = history.present;
   const visibleDesignBriefSession = designBriefSession === null
     ? null
@@ -1461,6 +1492,8 @@ export function ArchitectureEditor() {
       return;
     }
     reviewControllerRef.current?.cancel();
+    setExploration(null);
+    replacements.current.set(result.history.present.graph, new WeakSet([currentViewState.history.present.graph]));
     setViewState((state) => state.status === "loading" ? state : {
       ...state,
       history: result.history,
@@ -1870,6 +1903,7 @@ export function ArchitectureEditor() {
       ? persistedEditorStateBaseline(editorState)
       : null;
     latestEditorStateRef.current = editorState;
+    setExploration(null);
     reviewControllerRef.current?.clearForDocumentReplacement();
     closeRename(null);
     setPendingPointerConnectionSource(null);
@@ -1935,7 +1969,7 @@ export function ArchitectureEditor() {
     ? components.find(c => selectedCanvasComponentIds.has(c.id)) : undefined;
   const inspectedRow = connectionRowsWithAmbiguity.find(row => row.connection.id === selectedConnectionId);
   if (selectedConnectionId && !inspectedRow) setSelectedConnectionId(null);
-  if (dockView === "inspect" && !inspectedComponent && !inspectedRow) setDockView(null);
+  if (dockView === "inspect" && !inspectedComponent && !inspectedRow) setDockView(exploration ? "requests" : null);
   if (dockView === "boundary-details" && !detailsBoundary) setDockView("structure");
 
   // Keep forms and in-progress reviews mounted during canvas selection,
@@ -2148,6 +2182,15 @@ export function ArchitectureEditor() {
       ? "Storage is unavailable. The example workspace is open, but changes will be lost on refresh."
       : null;
 
+  function showStep(next: Exploration) {
+    const result = resolveOperationPath(editorState.graph, next.operation, next.choice);
+    setExploration(next);
+    setDockView("requests");
+    if (result.ok) {
+      setFrameRequest({ ...editorState, ids: stepComponents(result.path.steps[next.index]), reveal: true });
+    }
+  }
+
   function openDock(view: Exclude<UtilityDockView, null>) {
     if (!guardVoiceDockExit()) return;
     if (view === "review" && dockView === "design-brief" && designBriefSession !== null && isDesignBriefDirty(designBriefSession)) {
@@ -2161,10 +2204,12 @@ export function ArchitectureEditor() {
     setPortableActionError(null);
     if (view === "ai" || view === "review") void aiAccess.refresh();
     if (dockView === view) {
+      if (view === "requests") return exitExploration();
       setDockView(null);
       setDesignBriefSession(null);
       return;
     }
+    if (view === "requests" && exploration) showStep(exploration);
     setDesignBriefSession(view === "design-brief" ? createDesignBriefSession(editorState.designContext) : null);
     setDockView(view);
   }
@@ -2215,6 +2260,7 @@ export function ArchitectureEditor() {
   function closeDock() {
     if (!guardVoiceDockExit()) return;
     if (!confirmDiscardDesignBrief()) return;
+    if (dockView === "requests") return exitExploration();
     const closingView = dockView;
     setDockView(null);
     setDesignBriefSession(null);
@@ -2308,6 +2354,8 @@ export function ArchitectureEditor() {
     const current = latestViewStateRef.current;
     if (current.status === "loading" || current.status === "practice" || current.status === "recovery-required") return;
     const nextHistory = applyPortableDocument(current.history, imported);
+    replacements.current.set(nextHistory.present.graph, new WeakSet([current.history.present.graph]));
+    setExploration(null);
     reviewControllerRef.current?.clearForDocumentReplacement();
     setViewState((state) => state.status === "loading" || state.history !== current.history
       ? state
@@ -2361,6 +2409,7 @@ export function ArchitectureEditor() {
   }
 
   function clearNavigation() {
+    setExploration(null);
     setPendingPointerConnectionSource(null);
     setSelectedCanvasComponentIds(new Set());
     setSelectedBoundaryId(null);
@@ -2559,6 +2608,10 @@ export function ArchitectureEditor() {
           <button className="workbench-command" ref={examplesToggleRef} aria-pressed={dockView === "examples"} type="button" onClick={() => openDock("examples")}>
             <BookOpen aria-hidden="true" className="size-4" /><span>{practice ? "Guide" : "Examples"}</span>
           </button>
+          {(practice || exploration) && <button type="button" className="workbench-command"
+            ref={requestsToggleRef} aria-pressed={dockView === "requests"} onClick={() => openDock("requests")}>
+            <Route aria-hidden="true"/><span>Requests</span>
+          </button>}
           {!practice && <div className="ai-tools" role="group" aria-label="AI tools">
             <span>AI tools</span>
           <button aria-expanded={dockView === "review"} aria-controls={dockView === "review" ? "workbench-utility-dock" : undefined} aria-pressed={dockView === "review"} className="workbench-command" onClick={() => openDock("review")} ref={reviewToggleRef} type="button">
@@ -2590,9 +2643,9 @@ export function ArchitectureEditor() {
         </aside>
 
         {dockView !== null ? (
-          <aside aria-label={`${dockView === "ai" ? "AI" : dockView === "review" ? "Review" : dockView === "analysis" ? "Analysis" : dockView === "design-brief" ? "Design Brief" : dockView === "document-import" ? "Import document" : dockView === "inspect" ? "Inspector" : dockView === "examples" ? practice ? "Guide" : "Examples" : dockView.startsWith("boundary-") ? "Boundary" : "Structure"} utility panel`} className="workbench-dock" id="workbench-utility-dock">
+          <aside aria-label={`${dockView === "requests" ? "Requests" : dockView === "ai" ? "AI" : dockView === "review" ? "Review" : dockView === "analysis" ? "Analysis" : dockView === "design-brief" ? "Design Brief" : dockView === "document-import" ? "Import document" : dockView === "inspect" ? "Inspector" : dockView === "examples" ? practice ? "Guide" : "Examples" : dockView.startsWith("boundary-") ? "Boundary" : "Structure"} utility panel`} className="workbench-dock" id="workbench-utility-dock">
             <div className="workbench-pane-heading">
-              <h2>{dockView === "ai" ? "Generate architecture" : dockView === "review" ? "Grounded review" : dockView === "analysis" ? "Analysis" : dockView === "design-brief" ? "Design Brief" : dockView === "document-import" ? "Import document" : dockView === "boundary-create" ? "Create boundary" : dockView === "boundary-details" ? "Boundary details" : dockView === "inspect" ? "Inspector" : dockView === "examples" ? practice ? "Guide" : "Examples" : "Structure"}</h2>
+              <h2>{dockView === "requests" ? "Requests" : dockView === "ai" ? "Generate architecture" : dockView === "review" ? "Grounded review" : dockView === "analysis" ? "Analysis" : dockView === "design-brief" ? "Design Brief" : dockView === "document-import" ? "Import document" : dockView === "boundary-create" ? "Create boundary" : dockView === "boundary-details" ? "Boundary details" : dockView === "inspect" ? "Inspector" : dockView === "examples" ? practice ? "Guide" : "Examples" : "Structure"}</h2>
               <button aria-label="Close utility panel" className="workbench-pane-close" onClick={closeDock} ref={dockCloseRef} type="button"><PanelRightClose aria-hidden="true" className="size-4" /></button>
             </div>
             <div className="workbench-dock-content" key={inspectedId ?? dockView}>
@@ -2623,7 +2676,14 @@ export function ArchitectureEditor() {
                   onVoiceDiscard={() => { voiceControllerRef.current?.discard(); }}
                 />
               ) : null}
+              {dockView === "requests" && (exploration && resolution
+                ? <RequestPanel current={exploration} resolution={resolution} graph={editorState.graph}
+                    name={displayName} onChange={showStep} onExit={exitExploration}
+                    onFocus={ids => setFrameRequest({ ...editorState, ids })}
+                    onComponent={inspectComponent} onConnection={inspectConnection}/>
+                : practice && <RequestMenu operations={[resolveShortLink]} onStart={operation => showStep(startExploration(operation))}/>)}
               {dockView === "examples" && (practice ? <Lesson
+                onRequests={() => openDock("requests")}
                 answer={answer} onAnswer={setAnswer} changed={practiceDirty}
                 canEdit={!boundaryEditDisabled}
                 canUndoLesson={history.past.at(-1)?.graph === practice.original.graph &&
@@ -2735,6 +2795,13 @@ export function ArchitectureEditor() {
                   id: createConnectionId(), kind: "generic", sourceComponentId, targetComponentId,
                 }, true)}
               >
+                {exploration ? <PathAction resume onClick={() => openDock("requests")}/> :
+                  !practice && inspectedRow && (supportsRequestLink(inspectedRow.connection)
+                    ? <PathAction resume={false} onClick={() => {
+                        const path = startTemporaryPath(editorState.graph, inspectedRow.connection.id);
+                        if (path) showStep(path);
+                      }}/>
+                    : <p>Temporary paths support Request/response, Data access and Async messaging links.</p>)}
                 <ul>{inspectedComponent ? componentRow(inspectedComponent) : inspectedRow && connectionRow(inspectedRow)}</ul>
               </Inspector>}
               {dockView === "structure" ? (
@@ -2805,10 +2872,11 @@ export function ArchitectureEditor() {
         </div>}
         <StaticDiagram
           key={practice ? "practice" : "workspace"}
+          emphasis={pngPreparing ? undefined : emphasis}
           onInspectComponent={protectPanel ? undefined : inspectComponent}
           onInspectConnection={protectPanel ? undefined : inspectConnection}
           onInspectBoundary={protectPanel ? undefined : openBoundaryDetails}
-          selectedConnectionId={selectedConnectionId}
+          selectedConnectionId={dockView === "requests" ? null : selectedConnectionId}
           onClearInspection={() => {
             if (renameSession || pendingPointerConnectionSource) return;
             if (dockView === "inspect" || dockView === "boundary-details") setDockView(null);
