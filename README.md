@@ -8,6 +8,28 @@ The public editor needs no account, invite or key. It saves to this browser on t
 
 [Walk through the first minute](docs/demo/demo-script.md#public-editor-walkthrough) · [See the exported diagram](docs/screenshots/portable-diagram.png)
 
+## Follow a request
+
+In the [live workbench](https://architekt-theta.vercel.app/), choose **Explore an example** or, from a saved workspace, **Examples → Open practice copy**. Open **Requests → Resolve a short URL**. The drawing shows which connections exist. The operation describes which ones a redirect uses.
+
+1. Choose **Cache hit** and select step 3. The cache supplies the destination. This path has seven steps.
+2. Switch to **Cache miss**. Step 4 adds a database read, bringing the total to eight. Use **Back**, **Next** or any numbered step to match the explanation to the highlighted arrow.
+3. Follow the click into the queue. The service can return the redirect without waiting for the worker to update reports. The return step highlights the service alone because the example leaves the return route open.
+
+![Cache miss at step 4 of 8. Link Service reads from URL Database while the numbered list separates background reporting.](docs/screenshots/request-cache-miss.png)
+
+Select an endpoint or **Inspect** to examine the underlying object, then **Back to request** to resume. **Focus step** frames the active components. **Fit view** shows the whole design. **Reset** returns to the first step and default path. **Exit exploration** clears the walkthrough.
+
+### Trace your own path
+
+In a regular workspace, inspect a Request/response, Data access or Async messaging link and choose **Start temporary path**. Pick each next destination explicitly, up to 12 distinct directed links. Paths track IDs, endpoints and link types. Renames and moves preserve them. Deleting a referenced link makes the path unavailable. Undo can restore it, but creating a lookalike gives it a different ID.
+
+Closing Requests, switching documents or reloading discards the path. Exploring leaves the document, history and exports unchanged. The example’s authored alternatives belong to practice, even if you import its JSON. [See how request paths work](ARCHITECTURE.md#request-lifecycle-visualization).
+
+Architekt illustrates modeled behavior. It runs no requests through your design and makes no claims about delivery or measured traffic. Persistent operation authoring, workload calculations, capacity analysis, latency modeling and simulation are future work.
+
+### Inspect the structure
+
 Select **Link Service** to inspect its incoming request, lookup dependencies and reporting queue.
 
 ![Switchboard with Link Service selected, four directed connections in the inspector and a separate Click analytics boundary](docs/screenshots/workbench.png)
@@ -19,16 +41,6 @@ Use Node.js 22 and npm. From a clean checkout, run `npm ci` and `npm run dev -- 
 To try the [URL shortener](docs/demo/url-shortener.architekt.json), open the document title, choose **Import JSON**, inspect the preview and select **Replace document**. Export current work first if you want a separate backup. Replacement is undoable. Editable JSON supports up to 2 MiB in UTF-8. Larger designs can be saved as complete recovery copies. Shorten names or notes in a duplicate before importing it.
 
 For local checks, run `npm audit --omit=dev`, `npm audit --include=dev`, `npx tsc --noEmit`, `npm run lint`, `npm test -- --exclude src/server/paid-ai/paid-ai-redis.integration.test.ts` and `npm run build`. Then run `npm run test:e2e` with port 3100 free and Edge installed on Windows or Playwright Chromium elsewhere. Browser tests use mocked providers. The separate Redis fixture writes and deletes test data and requires a verified disposable store.
-
-### Follow a request in the local M2 candidate
-
-The public release is still Switchboard M1C. To try M2 locally, open **Explore an example** (or **Examples → Open practice copy**), then **Requests → Resolve a short URL**. Pick **Cache hit** or **Cache miss**. Use **Next**, **Back** or the numbered steps. Compare the third step on both paths. Only the miss asks the URL database for a destination.
-
-The service hands off a click event before returning the redirect. A separate worker can update reports later. The return step highlights the service alone because the example leaves the return route open. The highlighted links describe an authored scenario. They cannot show whether a request succeeded, how long it took or whether a message arrived.
-
-Select an endpoint or **Inspect** to examine the underlying object, then **Back to request** to resume. **Focus step** frames the active components. **Fit view** shows the whole design. **Reset** returns to the first step and default path. **Exit exploration** clears the walkthrough.
-
-In your own workspace, inspect a Request/response, Data access or Async messaging link and choose **Start temporary path**. Pick each next destination explicitly. You can follow up to 12 different directed links in order. Timing and outcomes stay unknown. Closing Requests, switching documents or reloading discards the path. The example’s authored branches belong to practice only, even if you import its JSON. See [how request paths work](ARCHITECTURE.md#request-lifecycle-visualization-local-m2).
 
 ## Why I built it
 

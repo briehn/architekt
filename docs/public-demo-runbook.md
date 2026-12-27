@@ -2,9 +2,21 @@
 
 The [live workbench](https://architekt-theta.vercel.app/) serves the manual editor. Preview and Production have no configured provider, Redis or paid-AI credentials. [Release status](../TODO.md) tracks the separate funded AI gate.
 
+## M2 release
+
+The [public workbench](https://architekt-theta.vercel.app/) serves [`495e8d8`](https://github.com/briehn/architekt/commit/495e8d865b4bd09fe0c40992ac0840ea0b6828cc) from [PR #6](https://github.com/briehn/architekt/pull/6). [Master CI](https://github.com/briehn/architekt/actions/runs/52101278989) passed both audits, type checking, strict lint, 1,320 unit tests, the production build and 98 browser tests. The isolated Redis suite was skipped.
+
+Protected Preview `dpl_2wQoWF1LdS3EMaCXnCXK1PDKzkUT` and staged Production `dpl_7s3MkBeqojfHTiFqXtkHX4CdvbtA` matched all 118 runtime files. The SHA-256 digest of the manifest is `9539112ab4c183a4f09078b6043de4926563bba4721df54a82d2cc43759009ef`. Production was promoted without rebuilding. The stable alias and Current deployment matched. The temporary test authorization was revoked. Both unique URLs still required sign-in.
+
+Preview, staged Production and the anonymous stable origin each passed 62 Chrome tests without retries. Separate Edge checks covered older V5 data, dense diagrams, exports, invalid steps, the 12-link limit, deletion and same-name replacements. The [walkthrough](demo/demo-script.md#public-editor-walkthrough) covers both alternatives and the reporting handoff. Browser automation included touch emulation and reduced motion. Physical devices, actual screen readers and human usability remain unverified. Brave downloaded the PNG, but exact canvas pixel readback remains unverified.
+
+The stable site retained R2A headers, a valid HTTPS certificate and the disabled, non-cacheable AI status. All five POST routes rejected all four tested origins with 403. API responses granted no cross-origin access. The static shell retained its wildcard origin header without credentials or document content.
+
+**Recovery target at promotion.** M1C `dpl_71nSxC3KcAyRgnw8Grd4Zi9woKHz` was ready and rollback-eligible. Recheck before [recovery](#recovery). Documentation and portfolio captures are outside the runtime manifest.
+
 ## M1C release
 
-The [public workbench](https://architekt-theta.vercel.app/) runs Switchboard and the R2A security headers from [`e7ca175`](https://github.com/briehn/architekt/commit/e7ca1754e1383e5b6cdea39840eb60f078df0ed9). [Release CI](https://github.com/briehn/architekt/actions/runs/52093741213) passed with the isolated Redis fixture skipped. Both protected builds matched the same 114-file inventory, including the bundled example. The SHA-256 digest of the file manifest is `47bc6be386eef888c08f14fcd328de97213961590a24341f1bc08114f15c193f`.
+M1C shipped Switchboard and the R2A security headers from [`e7ca175`](https://github.com/briehn/architekt/commit/e7ca1754e1383e5b6cdea39840eb60f078df0ed9). [Release CI](https://github.com/briehn/architekt/actions/runs/52093741213) passed with the isolated Redis fixture skipped. Both protected builds matched the same 114-file inventory, including the bundled example. The SHA-256 digest of the file manifest is `47bc6be386eef888c08f14fcd328de97213961590a24341f1bc08114f15c193f`.
 
 Production deployment `dpl_71nSxC3KcAyRgnw8Grd4Zi9woKHz` was staged, verified and promoted without a rebuild. The preceding R1 deployment `dpl_9vibkwwwozCf51aisxAwcy8LPV8f` was ready and eligible for rollback at promotion. Recheck eligibility and safety before using it. Subsequent documentation and portfolio images are outside the runtime inventory.
 
