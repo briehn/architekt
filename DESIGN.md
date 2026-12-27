@@ -121,7 +121,7 @@ components:
 
 ## Overview
 
-**Switchboard.** This local M1B candidate develops the Schematic Workbench into a compact drawing workspace. Deep green navigation, mint selection and recognizable infrastructure silhouettes frame the architecture. Keep advanced actions in context.
+**Switchboard.** The published workbench uses a compact drawing workspace. Deep green navigation, mint selection and recognizable infrastructure silhouettes frame the architecture. Keep advanced actions in context.
 
 **The Canvas First Rule.** Give the diagram the most available space and visual emphasis. Use accent only for primary actions, focus, selection, and meaningful state.
 

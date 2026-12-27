@@ -3,17 +3,19 @@
 ## R1 • Public manual editor
 
 * [x] **R0 and publication.** [PR #1](https://github.com/briehn/architekt/pull/1) merged with the accepted tree. [Post-merge CI](https://github.com/briehn/architekt/actions/runs/52074099533) passed both audits, type checking, lint, 1,218 unit tests, the production build and 75 browser tests. The disposable Redis fixture was skipped.
-* [x] **R1.** The [public editor](https://architekt-theta.vercel.app/) serves the [verified merge](https://github.com/briehn/architekt/commit/cf8aef017df75ae65ba69184310f8698dab4aa3c) over HTTPS. Anonymous editing, recovery, exports and AI denial were checked in Preview and Production. Follow the [manual promotion and recovery procedure](docs/public-demo-runbook.md) for subsequent releases.
+* [x] **R1.** The [first production release](https://github.com/briehn/architekt/commit/cf8aef017df75ae65ba69184310f8698dab4aa3c) established anonymous editing, recovery, local exports and AI denial. It remains the verified previous deployment for M1C.
 
-## Open gates
+## Switchboard release and next steps
 
-* [x] **R2A publication.** [PR #3](https://github.com/briehn/architekt/pull/3) merged at `aeea09e47161fba50b0154288b3102addfc6ea85`. [Master CI](https://github.com/briehn/architekt/actions/runs/52082473492) passed. Public deployment still serves R1.
+* [x] **R2A publication.** [PR #3](https://github.com/briehn/architekt/pull/3) merged at `aeea09e47161fba50b0154288b3102addfc6ea85`. [Master CI](https://github.com/briehn/architekt/actions/runs/52082473492) passed. The response headers shipped with M1C.
 * [ ] **R2B activation deferred indefinitely.** Keep funded AI disabled. This work does not gate M1.
 * [x] **M1A direction accepted.** Switchboard with optional guided practice and an expandable library.
-* [ ] **M1B local acceptance.** Implemented first-command Fit and synchronous panel focus, selection-aware inspection and search, Switchboard drawing and responsive tools, isolated practice and a dismissible lesson. Review the local implementation and integrated evidence. The historical CI bounding-box failure has no confirmed cause.
-* [ ] **M1C publication and deployment.** After acceptance and authorization, publish and verify the exact merged R2A + M1B tree. Follow the release runbook through Preview, staged production, promotion and recovery checks.
-* [ ] **Future visualization.** Explore request lifecycles and workloads separately from static Analysis.
-* [ ] **Before traffic overlays** Reassess remaining crossings, occlusion and full export labels in crowded drawings. M1B adds fan separation, deterministic caption placement, zoom-based suppression and inspection. Prior completed milestones below describe their original behavior.
+* [x] **M1B accepted.** First-command Fit, panel focus, contextual inspection, searchable Structure, responsive tools and isolated practice with an optional lesson.
+* [x] **M1C released.** [PR #4](https://github.com/briehn/architekt/pull/4) combined R2A and Switchboard at `e7ca1754e1383e5b6cdea39840eb60f078df0ed9`. [Post-merge CI](https://github.com/briehn/architekt/actions/runs/52093741213) passed with the real Redis fixture skipped. The [public workbench](https://architekt-theta.vercel.app/) serves the verified staged build. See the [release and recovery record](docs/public-demo-runbook.md#m1c-release).
+* [ ] **M2 planning.** Consider stronger selected-path emphasis and diagram readability when designing request lifecycle visualization. Review crossings, lines behind intermediate components, small overview text and full export labels on crowded diagrams. Keep workloads and simulation separate from static Analysis.
+* [ ] **Further evaluation.** Refine narrow-screen navigation, add educational examples and profile large drawings. A local 100-component, 200-connection PNG took about 9.6 seconds in one run. Verify usability with people, physical devices and actual screen readers. Investigate the historical mobile null bounding box if it recurs. It did not reproduce in the M1C checks and the cause remains unknown.
+
+Completed milestones below describe their original behavior.
 
 ## Public demo hardening history
 

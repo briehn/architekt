@@ -30,7 +30,7 @@ Users model systems with Generic, Client, Service, Database, Cache, Queue, Gatew
 
 ## First use and inspection
 
-Switchboard is the local M1B candidate. The current public release predates this experience. Resolve browser storage first. Only a missing document offers the example or blank choice. Starting blank saves an empty document. Preserve saved empty work and Brief-only documents. Storage failure or invalid data uses the existing memory-only or recovery path.
+The public Switchboard workbench checks browser storage before showing the first-visit screen. Only a missing document offers the example or blank choice. Starting blank saves an empty document. Preserve saved empty work and Brief-only documents. Storage failure or invalid data uses the existing memory-only or recovery path.
 
 Examples opens an independently editable, in-memory URL shortener. An optional authored lesson asks whether redirects should wait for analytics. It connects the cache and database lookup to the asynchronous reporting tradeoff, an explicit removal and Undo, and the saved Brief. The guide flags divergence from the original. Practice has independent history and exports. Leaving or reloading discards the copy. Returning restores the workspace. The regular workspace owns imports and AI tools.
 
