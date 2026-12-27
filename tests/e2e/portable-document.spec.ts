@@ -43,6 +43,78 @@ async function openImport(page: Page) {
   await expect(page.getByRole("complementary", { name: "Import document utility panel" })).toBeVisible();
 }
 
+function boundaryDocument(bytes: number, prefix = "") {
+  const boundary = { id: "group", name: prefix, memberComponentIds: [] };
+  const document = {
+    schemaVersion: 5,
+    designContext: { title: "", requirementsAndConstraints: "", assumptionsAndOpenQuestions: "", decisionsAndTradeoffs: "" },
+    graph: { components: [], connections: [], boundaries: [boundary] },
+    nodePositions: [],
+  };
+  boundary.name += "x".repeat(bytes - Buffer.byteLength(JSON.stringify(document)));
+  return document;
+}
+
+test("reimports actual readable and near-limit compact downloads and undoes replacement", async ({ page }) => {
+  await openSource(page);
+  const downloadJson = async () => {
+    await page.getByRole("button", { name: /^Open Design Brief:/ }).click();
+    const pending = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Export JSON" }).click();
+    const download = await pending;
+    return { name: download.suggestedFilename(), mimeType: "application/json", buffer: await readFile(await download.path()) };
+  };
+  const ordinary = await downloadJson();
+  const fixture = boundaryDocument(2_097_136);
+  await page.getByRole("button", { name: "Import JSON" }).click();
+  await chooseDocument(page, fixture);
+  const replace = page.getByRole("button", { name: "Replace document" });
+  await replace.click();
+  const compact = await downloadJson();
+  expect(compact.buffer.byteLength).toBe(2_097_136);
+  expect(JSON.parse(compact.buffer.toString())).toEqual(fixture);
+
+  await page.getByRole("button", { name: "Import JSON" }).click();
+  const file = page.getByLabel("Choose Architekt JSON file");
+  await file.setInputFiles(ordinary);
+  await replace.click();
+  await expect(page.locator(".react-flow__node-architekt")).toHaveCount(2);
+  await openImport(page);
+  await file.setInputFiles(compact);
+  await expect(page.getByRole("region", { name: "Import preview" })).toBeVisible();
+  await replace.click();
+  await expect(page.locator(".react-flow__node-architekt")).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("button", { name: "Open Design Brief: Source A" })).toBeVisible();
+  await expect(page.locator(".react-flow__node-architekt")).toHaveCount(2);
+});
+
+test("oversize work stays intact and a complete recovery copy requires consent", async ({ page }) => {
+  const document = boundaryDocument(2_097_153, "界");
+  await page.addInitScript((value) => localStorage.setItem("architekt:architecture-editor", JSON.stringify(value)), document);
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Open Design Brief:/ }).click();
+  const exportJson = page.getByRole("button", { name: "Export JSON" });
+  const downloads: string[] = [];
+  page.on("download", (file) => downloads.push(file.suggestedFilename()));
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await exportJson.click();
+  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+  const pending = page.waitForEvent("download");
+  page.once("dialog", (dialog) => dialog.accept());
+  await exportJson.click();
+  const recovery = await pending;
+  const buffer = await readFile(await recovery.path());
+  expect(downloads).toEqual(["architecture.recovery.json"]);
+  expect(JSON.parse(buffer.toString())).toEqual(document);
+  await page.getByRole("button", { name: "Import JSON" }).click();
+  await page.getByLabel("Choose Architekt JSON file").setInputFiles({ name: recovery.suggestedFilename(), mimeType: "application/json", buffer });
+  await expect(page.getByRole("alert").filter({ hasText: "too large" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Replace document" })).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem("architekt:architecture-editor"))).toBe(JSON.stringify(document));
+  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+});
+
 test("downloads a complete V5 JSON document with a safe titled filename", async ({ page }) => {
   await openSource(page);
   await page.getByRole("button", { name: /^Open Design Brief:/ }).click();

@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   ARCHITECTURE_COMPONENT_KINDS,
-  type ArchitectureComponentKind,
 } from "../domain/architecture-component";
 import {
   ARCHITECTURE_CONNECTION_KINDS,
@@ -28,12 +27,10 @@ import {
   updateRenameDraftName,
 } from "./architecture-editor";
 import {
-  addComponentToEditorState,
   createArchitectureEditorState,
 } from "./architecture-editor-state";
 import {
   createArchitectureEditorHistory,
-  recordArchitectureEditorState,
   redoArchitectureEditorHistory,
   undoArchitectureEditorHistory,
 } from "./architecture-editor-history";

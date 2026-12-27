@@ -17,7 +17,7 @@ jobs:
       - run: npm audit --omit=dev
       - run: npx tsc --noEmit
       - run: npm run lint -- --quiet
-      - run: npm test
+      - run: npm test -- --exclude src/server/paid-ai/paid-ai-redis.integration.test.ts
       - name: Atomic Redis integration when isolated test credentials are configured
         env:
           ARCHITEKT_TEST_REDIS_REST_URL: ${{ secrets.ARCHITEKT_TEST_REDIS_REST_URL }}

@@ -23,18 +23,26 @@ export function portableArchitectureFilename(title: string): string {
   return portableExportFilename(title, "json");
 }
 
+function fitsPortableLimit(json: string): boolean {
+  return new TextEncoder().encode(json).byteLength <= PORTABLE_ARCHITECTURE_DOCUMENT_MAX_BYTES;
+}
+
 export function exportPortableArchitectureDocument(
   state: Pick<ArchitectureEditorState, "graph" | "nodePositions" | "designContext">,
-): Readonly<{ filename: string; json: string }> {
+): Readonly<{ kind: "portable" | "recovery"; filename: string; json: string }> {
   const document = toPersistedArchitectureEditorDocument(state);
-  return {
-    filename: portableArchitectureFilename(state.designContext.title),
-    json: `${JSON.stringify(document, null, 2)}\n`,
-  };
+  const filename = portableArchitectureFilename(state.designContext.title);
+  const readable = `${JSON.stringify(document, null, 2)}\n`;
+  if (fitsPortableLimit(readable)) return { kind: "portable", filename, json: readable };
+
+  // Keep the last byte available to the document, even at the exact limit.
+  const json = JSON.stringify(document);
+  if (fitsPortableLimit(json)) return { kind: "portable", filename, json };
+  return { kind: "recovery", filename: filename.replace(/\.architekt\.json$/, ".recovery.json"), json };
 }
 
 export function parsePortableArchitectureDocument(text: string): ParsePortableArchitectureDocumentResult {
-  if (new TextEncoder().encode(text).byteLength > PORTABLE_ARCHITECTURE_DOCUMENT_MAX_BYTES) {
+  if (!fitsPortableLimit(text)) {
     return { ok: false, error: "file-too-large" };
   }
 

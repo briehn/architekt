@@ -4,6 +4,14 @@ Architekt is a personal software-engineering project I built to explore how a sy
 
 ![Architekt Workbench showing a URL shortener, Click analytics boundary, and saved Design Brief](docs/screenshots/workbench.png)
 
+## Run locally
+
+Use Node.js 22 and npm. From a clean checkout, run `npm ci` and `npm run dev -- --hostname 127.0.0.1`, then open [the local workbench](http://127.0.0.1:3000). Manual editing, Analysis and file operations work without keys, Redis or an invite. The build uses Inter from Google Fonts.
+
+To try the [URL shortener](docs/demo/url-shortener.architekt.json), open the document title, choose **Import JSON**, inspect the preview and select **Replace document**. Export current work first if you want a separate backup. Replacement is undoable. Editable JSON supports up to 2 MiB in UTF-8. Larger designs can be saved as complete recovery copies. Shorten names or notes in a duplicate before importing it.
+
+For local checks, run `npm audit --omit=dev`, `npm audit --include=dev`, `npx tsc --noEmit`, `npm run lint`, `npm test -- --exclude src/server/paid-ai/paid-ai-redis.integration.test.ts` and `npm run build`. Then run `npm run test:e2e` with port 3100 free and Edge installed on Windows or Playwright Chromium elsewhere. Browser tests use mocked providers. The separate Redis fixture writes and deletes test data and requires a verified disposable store.
+
 ## Why I built it
 
 System design is often captured in static diagrams or discussed in free-form AI conversations. I wanted to build a place where the architecture remains structured and editable, while AI helps a person explore possibilities without becoming the source of truth. That constraint shaped the domain model, the review flow, and the separation between facts the graph can prove and questions worth asking about it.
@@ -47,7 +55,7 @@ The public live-demo URL will be added after the deployed acceptance gate passes
 
 ## Current status and limits
 
-Architekt is a personal portfolio project, not packaged as a general-purpose self-hosted product. The Workbench is implemented, but the public deployment has not passed its final Vercel/Redis/HTTPS gate; paid AI in that demo is intended to be invite-protected.
+Architekt is a personal portfolio project, not packaged as a general-purpose self-hosted product. The local release candidate awaits acceptance and fresh CI. The first public release is planned for the manual editor with AI disabled. Invite-protected AI has a separate [release gate](docs/public-demo-runbook.md).
 
 The Design Brief is user-authored context, not verified architecture fact, and Grounded Review is advisory rather than a correctness verdict. Dense diagrams can be hard to read. Voice v1 is verified for English with a physical microphone on Windows desktop Chrome, Edge, and Brave; mobile microphone behavior, Safari, Firefox, macOS, multilingual transcription, and actual screen-reader speech remain unverified.
 

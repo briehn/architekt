@@ -23,7 +23,7 @@ type PortableDocumentImportPanelProps = Readonly<{
 
 function importErrorMessage(error: "file-too-large" | "invalid-json" | "unsupported-version" | "invalid-document"): string {
   switch (error) {
-    case "file-too-large": return "This file is too large. Choose an Architekt JSON file under 2 MiB.";
+    case "file-too-large": return "This file is too large. Choose an Architekt JSON file of 2 MiB or less.";
     case "invalid-json": return "This file is not valid JSON.";
     case "unsupported-version": return "This Architekt document version is not supported.";
     case "invalid-document": return "This Architekt document is invalid. Your current document is unchanged.";

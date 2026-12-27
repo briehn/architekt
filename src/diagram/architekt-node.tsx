@@ -219,7 +219,7 @@ export function ArchitektNode({
           />
           <div className="flex justify-end gap-1">
             <button
-              className="nodrag nopan nowheel h-7 rounded-md bg-accent px-2 text-xs font-semibold text-surface transition-colors hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:cursor-default disabled:bg-surface-subtle disabled:text-text-muted disabled:hover:bg-surface-subtle"
+              className="nodrag nopan nowheel h-7 rounded-md bg-accent px-2 text-xs font-semibold text-on-accent enabled:hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring disabled:cursor-default disabled:bg-surface-subtle disabled:text-text-secondary"
               disabled={rename.name.trim().length === 0}
               type="submit"
             >
