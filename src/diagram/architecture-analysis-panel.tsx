@@ -150,9 +150,14 @@ export const ArchitectureAnalysisContent = memo(function ArchitectureAnalysisCon
       ) : (
         <>
           {analysis.findings.length === 0 ? (
-            <p className="mt-3 text-sm text-text-secondary">No observations or review questions from the current checks.</p>
+            <div className="analysis-coverage">
+              <strong>No observations or review questions from the current checks.</strong>
+              <p>Checked for isolated components, disconnected groups, directed cycles, client-to-database connections and two-way request/response pairs.</p>
+              <p>These checks use the drawing. They cannot establish runtime correctness, capacity or reliability.</p>
+            </div>
           ) : null}
 
+          {analysis.findings.length > 0 && <>
           <section aria-labelledby="analysis-review-heading" className="mt-4">
             <h2 className="text-sm font-semibold text-text-primary" id="analysis-review-heading">Review questions</h2>
             {reviews.length > 0 ? (
@@ -171,6 +176,7 @@ export const ArchitectureAnalysisContent = memo(function ArchitectureAnalysisCon
             ) : null}
           </section>
 
+          </>}
           <details className="mt-4 border-t border-border pt-3">
             <summary className="w-fit cursor-pointer rounded-sm text-sm font-semibold text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring">
               Connection counts

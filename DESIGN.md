@@ -1,45 +1,50 @@
 ---
 name: Architekt
-description: A schematic workbench with compact tools around a dominant architecture canvas.
+description: Switchboard, a schematic workbench with a labeled rail, a contextual inspector and a dominant architecture canvas.
 colors:
-  canvas-light: "#F8FAFC"
-  canvas-dark: "#0B1220"
+  canvas-light: "#F1F5F3"
+  canvas-dark: "#14191D"
   surface-light: "#FFFFFF"
-  surface-dark: "#111827"
-  surface-subtle-light: "#F1F5F9"
-  surface-subtle-dark: "#1E293B"
-  chrome-light: "#F4F6F8"
-  chrome-dark: "#151E2B"
-  chrome-hover-light: "#E9EDF2"
-  chrome-hover-dark: "#263449"
-  text-primary-light: "#0B1220"
-  text-primary-dark: "#F8FAFC"
-  text-secondary-light: "#475569"
-  text-secondary-dark: "#CBD5E1"
-  text-muted-light: "#64748B"
-  text-muted-dark: "#94A3B8"
-  border-light: "#E2E8F0"
-  border-dark: "#334155"
-  diagram-grid-light: "#D5DEE8"
-  diagram-grid-dark: "#314052"
-  diagram-line-light: "#52647A"
-  diagram-line-dark: "#A9B8CA"
-  diagram-node-border-light: "#B8C5D2"
-  diagram-node-border-dark: "#53657A"
-  diagram-boundary-border-light: "#A9B9C9"
-  diagram-boundary-border-dark: "#65768B"
-  accent: "#4F46E5"
-  accent-ink-light: "#4338CA"
-  accent-ink-dark: "#A5B4FC"
+  surface-dark: "#20272B"
+  surface-subtle-light: "#EAF2EE"
+  surface-subtle-dark: "#283337"
+  chrome-light: "#FFFFFF"
+  chrome-dark: "#1B2326"
+  chrome-hover-light: "#E6F1EC"
+  chrome-hover-dark: "#2D3B3C"
+  text-primary-light: "#112E2B"
+  text-primary-dark: "#F0F8F6"
+  text-secondary-light: "#405955"
+  text-secondary-dark: "#C2D1CE"
+  text-muted-light: "#526965"
+  text-muted-dark: "#A3B8B3"
+  border-light: "#D3DFDA"
+  border-dark: "#39494B"
+  diagram-grid-light: "#BCCDC6"
+  diagram-grid-dark: "#38454A"
+  diagram-line-light: "#425F59"
+  diagram-line-dark: "#A9C1C0"
+  diagram-node-border-light: "#57766D"
+  diagram-node-border-dark: "#7E9997"
+  diagram-boundary-border-light: "#859F96"
+  diagram-boundary-border-dark: "#758E8E"
+  rail-light: "#122F2C"
+  rail-dark: "#0A2321"
+  rail-selected: "#9AEFCE"
+  accent-dark: "#00644E"
+  accent: "#00654E"
+  accent-ink-light: "#00634C"
+  accent-ink-dark: "#7AE7C3"
   on-accent: "#FFFFFF"
-  accent-hover: "#4338CA"
-  accent-soft-light: "#E0E7FF"
-  accent-soft-dark: "#1E1B4B"
-  focus-ring-light: "#6366F1"
-  focus-ring-dark: "#818CF8"
+  accent-hover: "#004E3E"
+  accent-soft-light: "#D2F3E5"
+  accent-soft-dark: "#123E36"
+  focus-ring-light: "#007557"
+  focus-ring-dark: "#7DEBC5"
   success: "#16A34A"
   warning: "#D97706"
-  danger: "#DC2626"
+  danger: "#B42332"
+  danger-dark: "#FF948B"
 typography:
   appIdentity:
     fontFamily: "Inter, sans-serif"
@@ -116,27 +121,31 @@ components:
 
 ## Overview
 
-**Creative North Star: "The Schematic Workbench."** Architekt is a precise engineering workspace. A compact command bar, a labeled creation library, and an on-demand utility dock support the architecture canvas without competing for its height.
+**Switchboard.** This local M1B candidate develops the Schematic Workbench into a compact drawing workspace. Deep green navigation, mint selection and recognizable infrastructure silhouettes frame the architecture. Keep advanced actions in context.
 
 **The Canvas First Rule.** Give the diagram the most available space and visual emphasis. Use accent only for primary actions, focus, selection, and meaningful state.
 
 ## Colors
 
-Use the frontmatter tokens as the normative light and dark palette. Quiet neutral chrome distinguishes tools from the canvas; indigo is the single accent, with a separate readable text value for active tools. Success, warning, and danger communicate semantic state only.
+Use the frontmatter light and dark tokens. Pair a pale gray-green drawing surface with white tools in light mode. Dark mode uses neutral graphite for the canvas and panels, with green reserved for identity and interaction. Keep warning, danger and success treatments distinct. Pair color with text, marks or line treatment.
 
 **The Single Accent Rule.** Do not introduce rainbow infrastructure categories, neon cyberpunk treatments, gradients, or decorative color. Color must never be the sole state or category signal.
 
 ## Typography
 
-Use Inter for product UI and reserve monospace for identifiers, protocols, capacity figures, and code-like values. Use sentence case, concise technical labels, and typically no more than weights 400, 600, and 700 on one screen. Keep workspace body copy at 14px; 10-11px UI text is not allowed.
+Use Inter for the product UI and monospace selectively for identifiers and technical values. Most body text is 14px. Compact navigation uses short labels with icons and strong contrast.
 
 **The Scanability Rule.** Use monospace selectively; a whole screen of technical type is harder to scan.
 
 ## Layout
 
-Use a 4px base unit and an 8px rhythm for most product spacing. The command bar is compact and the canvas fills the remaining viewport height; it is not inside a padded dashboard card. At widths of at least 1024px, a narrow labeled creation library sits left of the canvas and an optional 320px utility dock sits right. The dock scrolls independently and never reduces canvas height. Structure holds component, connection, and boundary listings; boundary creation/details, Analysis, Review, and AI use the same dock one at a time. Opening, closing, and switching views are transient UI state.
+Keep a compact identity, document title, history, Auto-layout and Fit view in the command bar. At 1024px and up, the labeled rail sits left of the canvas. Add expands a 208px creation library for repeated placement. The optional 342px utility dock scrolls independently. Search Structure, inspect one object or use a contextual tool in that dock. Review and Generate are secondary rail actions. Avoid inert future commands.
 
-Below 1024px, the creation library and utility dock become dismissible lower sheets capped below half the workspace height. The title shares a row with the identity. Add leads the local editing actions, followed by history, Auto-layout and Fit view. Structure, Analysis, Review and Generate stay directly reachable. When space is tight, history uses named icons and Generate keeps its full accessible name. The visible canvas ends where the sheet begins. Sheet contents scroll independently; focus moves to the close control on opening and returns to the trigger on closing. Boundary creation appears first in the mobile Add sheet so it is visible without scrolling through component kinds.
+Below 1024px, move the rail to the bottom. Show one lower sheet at a time and keep the canvas above it. Focus the close control on opening, restore a reachable trigger on Escape and preserve focus on intervening commands. Add shows boundary creation first and closes after a component is created. Fit reads the visible pane on command. Sheet changes alone leave the camera in place.
+
+On first visit, offer a blank document or a temporary URL-shortener example after checking storage. A visible practice strip explains reload loss and offers exit. The optional guide asks a prediction, connects it to the diagram and leads to one reversible change. Treat it as authored instruction. Never present lesson steps as calculated findings.
+
+Inspection links the selected component, directed relationship or boundary to the current graph. Show existing IDs for ambiguous names. Keep the same native editing controls in searchable Structure. Use Focus and the zoom controls to move from overview to detail. Selecting another object during an active form or review keeps that work accessible.
 
 ## Design Brief interaction
 
@@ -144,7 +153,7 @@ Architekt remains the product identity; a separate compact document-title button
 
 Save validates and commits all fields as one history step; Cancel restores the saved brief while leaving the dock open. Dirty drafts require an explicit native discard confirmation before closing or switching views. A clean draft follows Undo/Redo; if the saved brief changes under a dirty draft, the user must choose to load the saved brief or keep the draft before saving. Save is unavailable during node or boundary dragging. These notes express user intent; Analysis checks only modeled structure and AI does not author the brief in v1.
 
-Rename Save and primary boundary actions pair white text with indigo in either theme. Hover deepens the fill, keyboard focus adds an offset outline and disabled controls use secondary text on a subtle surface.
+Rename Save and primary boundary actions pair white text with deep green in either theme. Hover deepens the fill, keyboard focus adds an offset outline and disabled controls use secondary text on a subtle surface.
 
 The top of the Design Brief dock contains four compact document actions: Export JSON, Export Markdown, Export PNG, and Import JSON. Exports use committed content only, wait for a dirty brief draft to be resolved, and are unavailable during node/boundary dragging or inline rename. Markdown preserves the user-authored brief as escaped prose and lists modeled components, boundaries, and directed relationships without coordinates or renderer data. PNG needs a modeled component and captures the entire diagram in the existing light palette, without the drafting grid, editor chrome, selection, or focus marks. While it prepares, the PNG action is disabled and its status is announced; a reduced-resolution success is announced. Import JSON opens another view in the same dock after the existing dirty-draft decision. A native file picker leads to a concise title/count/brief preview and an explicit Replace document action; Cancel leaves the current workspace alone. The copy states full-document replacement and one-step Undo. The lower-sheet layout and focus behavior remain the same at narrow widths.
 
@@ -197,7 +206,7 @@ One shared anchor per node is in the Tab sequence, initially right. Arrow keys f
 
 Escape and empty-canvas click dismiss pending creation. Moving focus outside the canvas preserves the draft; no blur heuristics cancel navigation between nodes. Manual acceptance confirmed this behavior.
 
-Derived edges attach to the mutually facing cardinal handle pair that best balances endpoint distance and outward direction. Mixed side pairs are appropriate for some diagonal relationships; direct horizontal and vertical relationships retain conventional opposing attachments. Ordinary edges retain the built-in curve. Both directions of a reciprocal pair overlap on one standard Bézier center path, so their independent target arrowheads show flow both ways. Their non-Generic semantic labels sit a small distance on opposite sides of the shared path. Preserve neutral stroke and label surface/text tokens in both themes; Generic has no visible label. Short/long edges, crowded triangles, fan-in/out, and reciprocal labels require visual acceptance, not pixel assertions. Label collision avoidance is deferred.
+Resolve adaptive sides from geometry. Separate multiple ends on a side and leave clearance at the target. Mix orthogonal runs and curves, with a separate route per reciprocal direction. Try deterministic label positions away from nodes, arrowheads, headers and earlier labels. Below 64% zoom, favor selected and incident connections. Crowded captions yield to direct selection or focus. Full kinds remain in Structure, the inspector, accessible edge names and the stable-light PNG. Crossings and label conflicts are still possible.
 
 At narrow widths, preserve the canvas and the anchor interaction underneath the compact command bar and lower sheets. Anchors do not enlarge node layout, require hover, or introduce a separate mobile UI. Light/dark focus contrast, touch behavior, keyboard order, and DOM status semantics have been checked manually; actual screen-reader speech has not been verified.
 
@@ -215,13 +224,13 @@ Use `sm` for chips and compact controls, `md` for inputs, buttons, and diagram n
 ## Components
 
 - **Buttons:** command-bar actions are compact, labeled, and mostly borderless. Primary generation actions retain accent fill and light text. Icon buttons are 32-36px, transparent or on a subtle surface, with accessible names and visible focus.
-- **Inputs and creation:** fields and native selects retain a visible 1px border and focus ring. The creation library uses compact 40px icon-and-label rows in common-first order: Service, Database, Cache, Queue, Client, Gateway, Storage, External service, then Generic. Each action retains its explicit `Add [type] component` name and one-click creation behavior. Existing-component and connection-kind editing use native text-only selects in the Structure dock, with conditional ID disambiguation when names are ambiguous.
+- **Inputs and creation:** fields and native selects retain a visible 1px border and focus ring. The creation library uses compact 40px icon-and-label rows in common-first order: Service, Database, Cache, Queue, Client, Gateway, Storage, External service, then Generic. Each action retains its explicit `Add [type] component` name and one-click creation behavior. Existing-component and connection-kind editing use native text-only selects in Structure and the inspector, with conditional ID disambiguation when names are ambiguous.
 - **Panels and lists:** the creation library and optional utility dock are adjoining workspace surfaces, separated by a single seam. Dock content scrolls independently. Structure lists use unboxed rows with quiet separators; rename, kind, and delete remain available. Avoid card-inside-card treatment and competing internal scroll regions.
-- **Iconography:** use one restrained outline family (Lucide preferred): 16px inline/button icons, 18px toolbar icons, 24-32px empty-state icons. Do not mix filled and outline systems. Ambiguous or destructive icon actions require an accessible name and tooltip.
+- **Iconography** uses Lucide for actions. The creation library, canvas and inspector share nine custom geometric pictograms with a decorative face fill. Always provide the type in text.
 - **React Flow canvas:** use a quiet 20px dot grid with dedicated light/dark grid ink, distinct from the neutral application chrome. Keep canvas controls compact 32-36px icon buttons on a bordered surface.
-- **Nodes:** uniform flat rectangles retain their 176px minimum width, measured 66px content height, and shared 176 x 72 fallback geometry. A 4px radius and a stronger neutral 1px perimeter replace the softer card appearance. The 14px/600 name remains primary; an 11.5px muted kind row with a 14px outline icon retains readable text. Tighter row spacing is balanced by padding so measured geometry stays fixed. Kind icons are decorative wherever they supplement visible labels, including the creation picker; native text-only selects remain icon-free. Types do not receive unique colors, gradients, borders, or semantic shapes.
-- **Edges:** use a 1.5px shared neutral directional stroke, with compact closed arrowheads in exactly the same ink. Non-Generic semantics remain 12px/600 labels on a slim, borderless surface cutout; Generic is visually unlabeled. Semantics never change edge color, iconography, animation, line pattern, stroke, or arrowhead. Every edge exposes an ARIA description containing current endpoint names and the human-readable semantic kind. Reciprocal directions retain one shared center path, two arrowheads, and opposite-side semantic labels. Dense convergences can still cause label collisions because this phase does not change routing or Auto-Layout.
-- **Anchors and states:** four 32px hit areas retain faint neutral center marks at rest; hover, selection, and keyboard focus reveal stronger marks without shrinking the hit area. A pending source has a filled accent-soft mark and a dark dashed node outline, while destinations get stronger neutral marks. Component selection uses a crisp accent perimeter with an inset line; keyboard node focus uses an offset dashed focus outline. Boundary selection uses a solid accent perimeter plus a thin separate outline; header focus is dashed. These shapes distinguish selection, focus, and pending creation without relying on color alone. Disabled controls remain legible, errors use danger text with explanation, and success uses concise status rather than a full tinted surface.
+- **Nodes** have a minimum 184 × 80px surface, a neutral border and 4px radius. Pair a 32px mark with a semibold name and secondary type. Wrap long names and measure the resulting geometry. The pre-measurement layout fallback remains 176 × 72px. Use distinct selection corners and dashed keyboard focus.
+- **Edges** use neutral directional strokes, closed arrowheads and compact Request, Async, Data and Streaming captions. Generic remains unlabeled. A selected or incident link gains weight and accent ink. No animation implies traffic. Keep the full export labels independent of interactive visibility.
+- **Anchors and states:** four 32px hit areas retain faint neutral center marks at rest; hover, selection, and keyboard focus reveal stronger marks without shrinking the hit area. Coarse pointers at overview zoom select a node first to prevent nearby handles capturing taps. A pending source has a filled accent-soft mark and a dark dashed node outline, while destinations get stronger neutral marks. Component selection uses a crisp accent perimeter with an inset line; keyboard node focus uses an offset dashed focus outline. Boundary selection uses a solid accent perimeter plus a thin separate outline; header focus is dashed. These shapes distinguish selection, focus, and pending creation without relying on color alone. Disabled controls remain legible, errors use danger text with explanation, and success uses concise status rather than a full tinted surface.
 
 ## Do's and Don'ts
 

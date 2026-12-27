@@ -85,6 +85,8 @@ test("captures the complete rendered scene without viewport or canonical changes
           pendingSource: scene.querySelectorAll(".architekt-node--connection-source").length,
           markers: [...scene.querySelectorAll("marker[id]")].map((marker) => marker.id),
           markerReferences: [...scene.querySelectorAll(".react-flow__edge-path[marker-end]")].map((path) => path.getAttribute("marker-end")),
+          fullLabels: [...scene.querySelectorAll(".react-flow__edge-textwrapper")].every(label => getComputedStyle(label).opacity === "1" && label.getBoundingClientRect().width > 0),
+          compactLabels: [...scene.querySelectorAll(".wire-caption")].filter(label => getComputedStyle(label).display !== "none").length,
           nodeColor: getComputedStyle(scene.querySelector(".react-flow__node-default")!).backgroundColor,
         });
       }
@@ -97,7 +99,7 @@ test("captures the complete rendered scene without viewport or canonical changes
   expect(result.bytes.length).toBeGreaterThan(10_000);
   expect(await page.locator("html").getAttribute("data-png-mime")).toBe("image/png");
   const stage = JSON.parse((await page.locator("html").getAttribute("data-png-stage")) ?? "{}");
-  expect(stage).toMatchObject({ inert: true, nodes: 3, boundaries: 1, boundaryVisibility: "visible", edges: 3, handles: 0, selected: 0, pendingSource: 0, nodeColor: "rgb(255, 255, 255)" });
+  expect(stage).toMatchObject({ fullLabels: true, compactLabels: 0, inert: true, nodes: 3, boundaries: 1, boundaryVisibility: "visible", edges: 3, handles: 0, selected: 0, pendingSource: 0, nodeColor: "rgb(255, 255, 255)" });
   expect(stage.labels).toEqual(expect.arrayContaining(["Request/response", "Streaming", "Data access"]));
   expect(stage.markers).toHaveLength(1);
   expect(stage.markerReferences).toHaveLength(3);

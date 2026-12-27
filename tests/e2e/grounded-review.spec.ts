@@ -1,3 +1,4 @@
+import { seedWorkspace } from "./saved-workspace";
 import { expect, test, type Page } from "@playwright/test";
 
 test.beforeEach(async ({ page }) => {
@@ -14,6 +15,7 @@ test("an admission denial keeps the prior completed review readable", async ({ p
       statedContext: [], tradeoffs: [], questions: [{ question: "What traffic is expected?", evidence: [{ type: "component", id: component.id }] }],
     } }) });
   });
+  await seedWorkspace(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Review", exact: true }).click();
   await dock(page).getByRole("button", { name: "Review architecture" }).click();
@@ -51,6 +53,7 @@ async function mockReview(page: Page) {
 test("explicit review, evidence, staleness, history, layout, dock retention, and refresh", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   const requests = await mockReview(page);
+  await seedWorkspace(page);
   await page.goto("/");
   const storedBefore = await page.evaluate(() => window.localStorage.getItem("architekt:architecture-editor"));
   await page.getByRole("button", { name: "Review", exact: true }).click();
@@ -72,6 +75,7 @@ test("explicit review, evidence, staleness, history, layout, dock retention, and
   await expect(dock(page).getByRole("heading", { name: "Modeled facts" })).toBeVisible();
   await page.getByRole("button", { name: "Auto-layout" }).click();
   await expect(dock(page).getByText("This review was generated from an earlier version")).toHaveCount(0);
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByRole("button", { name: "Add Service component" }).click();
   await expect(dock(page)).toContainText("This review was generated from an earlier version of the architecture.");
   await page.getByRole("button", { name: "Undo" }).click();
@@ -103,6 +107,7 @@ test("cancel, failure, and failed rerun retain the last completed result", async
       statedContext: [], tradeoffs: [], questions: [{ question: "What traffic is expected?", evidence: [{ type: "component", id: component.id }] }],
     } }) });
   });
+  await seedWorkspace(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Review", exact: true }).click();
   await dock(page).getByRole("button", { name: "Review architecture" }).click();
@@ -148,6 +153,7 @@ test("empty architecture and dirty brief block review; narrow dark dock fits", a
 
 test("successful portable replacement clears review; Undo does not resurrect it", async ({ page }) => {
   await mockReview(page);
+  await seedWorkspace(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Review", exact: true }).click();
   await dock(page).getByRole("button", { name: "Review architecture" }).click();
@@ -173,6 +179,7 @@ test("AI Apply preserves the old review as stale without changing its evidence",
   await page.route("**/api/architecture/generate", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
     components: [{ ref: "new", name: "New API", kind: "service" }], connections: [], summary: "A new modeled service.", assumptions: [],
   }) }));
+  await seedWorkspace(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Review", exact: true }).click();
   await dock(page).getByRole("button", { name: "Review architecture" }).click();
@@ -212,6 +219,7 @@ test("full Reset clears a completed review and keyboard controls restore focus",
 
 test("drag and inline rename block requests; pan and selection do not", async ({ page }) => {
   const requests = await mockReview(page);
+  await seedWorkspace(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Review", exact: true }).click();
   const action = dock(page).getByRole("button", { name: "Review architecture" });
@@ -232,6 +240,7 @@ test("drag and inline rename block requests; pan and selection do not", async ({
   await page.locator(".workbench-canvas").hover({ position: { x: 80, y: 80 } });
   await page.mouse.wheel(0, -300);
   await expect(action).toBeEnabled();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByRole("button", { name: "Create boundary" }).click();
   await page.getByRole("textbox", { name: "Name" }).fill("Core");
   await page.getByRole("checkbox").first().check();
@@ -257,6 +266,7 @@ test("a review may finish with Analysis open and announces readiness without tak
       statedContext: [], tradeoffs: [], questions: [{ question: "What traffic is expected?", evidence: [{ type: "component", id: component.id }] }],
     } }) });
   });
+  await seedWorkspace(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Review", exact: true }).click();
   await dock(page).getByRole("button", { name: "Review architecture" }).click();

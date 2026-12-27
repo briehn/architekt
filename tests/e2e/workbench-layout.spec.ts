@@ -1,3 +1,4 @@
+import { seedWorkspace } from "./saved-workspace";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import demo from "../../docs/demo/url-shortener.architekt.json";
 
@@ -47,16 +48,9 @@ async function checkFit(page: Page, width: number, positions: typeof demo.nodePo
     await expect(sheet).toBeVisible();
     await expect(viewport).toHaveAttribute("style", camera!);
     await button("Fit view").press("Enter");
-    const panel = (await sheet.boundingBox())!;
-    const canvas = (await page.locator(".workbench-canvas").boundingBox())!;
-    const bottom = width < 1024 ? Math.min(canvas.y + canvas.height, panel.y) : canvas.y + canvas.height;
-    const right = width < 1024 ? canvas.x + canvas.width : Math.min(canvas.x + canvas.width, panel.x);
-    await expect.poll(() => page.locator(".react-flow__node").evaluateAll((nodes, bounds) =>
-      nodes.every((node) => {
-        const rect = node.getBoundingClientRect();
-        return rect.width > 0 && rect.left >= bounds.x + 4 && rect.right <= bounds.right - 4 &&
-          rect.top >= bounds.y + 4 && rect.bottom <= bounds.bottom - 4;
-      }), { x: canvas.x, y: canvas.y, right, bottom })).toBe(true);
+    await expect(button("Fit view")).toBeFocused();
+    await expect(sheet).toBeVisible();
+    await checkVisibleBounds(page, action, positions.length + 1);
     await expect(button("Undo")).toBeDisabled();
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("architekt:architecture-editor")!));
     expect(saved.nodePositions).toEqual(positions);
@@ -67,16 +61,18 @@ test("long titles and enlarged text keep commands visible and keyboard reachable
   const title = "Long architecture name ".repeat(5).trim();
   await loadDiagram(page, { ...demo, designContext: { ...demo.designContext, title } });
   const header = page.locator("header");
-  const group = page.getByRole("group", { name: "Workspace actions" });
-  const commands = ["Undo", "Redo", "Auto-layout", "Fit view", "Structure", "Analysis", "Review", "Generate architecture"];
+  const group = page.locator(".workbench-shell");
+  const commands = ["Undo", "Redo", "Auto-layout", "Fit view", "Add", "Structure", "Analysis", "Examples", "Review", "Generate architecture"];
   for (const width of [320, 390, 768, 1023, 1024, 1100, 1280, 1440]) {
     await page.setViewportSize({ width, height: 768 });
     for (const size of [16, 32]) {
       await page.evaluate((px) => { document.documentElement.style.fontSize = `${px}px`; }, size);
-      const controls = width < 1024 ? ["Add", ...commands] : commands;
+      const controls = commands;
       for (const name of controls) {
         await expect(group.getByRole("button", { name, exact: true })).toBeVisible();
       }
+      const rail = page.getByRole("navigation", { name: "Workspace tools" });
+      expect(await rail.evaluate(nav => nav.scrollWidth - nav.clientWidth)).toBe(0);
       const geometry = await header.evaluate((bar) => {
         const rect = bar.getBoundingClientRect();
         const actions = bar.querySelector(".workbench-command-actions")!;
@@ -95,7 +91,7 @@ test("long titles and enlarged text keep commands visible and keyboard reachable
       else expect(geometry.height).toBeLessThan(384);
     }
     await page.getByRole("button", { name: `Open Design Brief: ${title}` }).focus();
-    for (const name of [...(width < 1024 ? ["Add"] : []), ...commands.slice(2)]) {
+    for (const name of commands.slice(2)) {
       await page.keyboard.press("Tab");
       await expect(group.getByRole("button", { name, exact: true })).toBeFocused();
     }
@@ -124,6 +120,7 @@ for (const theme of ["light", "dark"] as const) {
   for (const origin of ["Structure", "canvas"] as const) {
     test(`${origin} rename contrast, keyboard save and focus return in ${theme}`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: theme });
+      await seedWorkspace(page);
       await page.goto("/");
       const node = page.locator(".react-flow__node[data-id=api]");
       if (origin === "Structure") {
@@ -154,3 +151,72 @@ for (const theme of ["light", "dark"] as const) {
     });
   }
 }
+
+async function checkVisibleBounds(page: Page, action: string, count: number) {
+  await expect.poll(() => page.evaluate(({ action, count }) => {
+    const sheet = document.querySelector(action === "Add" ? ".workbench-library" : ".workbench-dock")?.getBoundingClientRect();
+    const pane = document.querySelector(".workbench-canvas")?.getBoundingClientRect();
+    const nodes = [...document.querySelectorAll(".react-flow__node")];
+    const focus = document.activeElement?.getAttribute("aria-label");
+    if (!pane?.width || !sheet?.height || nodes.length !== count) return { focus, sheet, pane, count: nodes.length };
+    const outside = nodes.filter(node => {
+      const rect = node.getBoundingClientRect();
+      return !rect.width || rect.left < pane.left + 4 || rect.right > pane.right - 4 ||
+        rect.top < pane.top + 4 || rect.bottom > pane.bottom - 4 ||
+        (rect.left < sheet.right && rect.right > sheet.left && rect.top < sheet.bottom && rect.bottom > sheet.top);
+    });
+    return outside.length ? { focus, sheet, pane, outside: outside.length } : "inside";
+  }, { action, count })).toBe("inside");
+}
+
+test("first explicit Fit reads the resized pane before observer delivery", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.addInitScript(() => {
+    let held = false;
+    const queue: Array<() => void> = [];
+    window.addEventListener("hold-resize", () => { held = true; });
+    window.addEventListener("deliver-resize", () => { held = false; queue.splice(0).forEach(send => send()); });
+    window.ResizeObserver = class extends ResizeObserver {
+      constructor(callback: ResizeObserverCallback) {
+        super((entries, observer) => {
+          if (held) {
+            document.documentElement.dataset.pendingResize = "true";
+            queue.push(() => callback(entries, observer));
+          } else callback(entries, observer);
+        });
+      }
+    };
+  });
+  await loadDiagram(page, demo);
+  const before = await page.evaluate(() => localStorage.getItem("architekt:architecture-editor"));
+  await page.evaluate(() => window.dispatchEvent(new Event("hold-resize")));
+  await page.getByRole("button", { name: "Structure", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-pending-resize", "true");
+  await page.getByRole("button", { name: "Fit view" }).press("Enter");
+  await checkVisibleBounds(page, "Structure", 9);
+  await page.evaluate(() => window.dispatchEvent(new Event("deliver-resize")));
+  await checkVisibleBounds(page, "Structure", 9);
+  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+  expect(await page.evaluate(() => localStorage.getItem("architekt:architecture-editor"))).toBe(before);
+});
+
+test("opening and switching sheets cannot steal an intervening command's focus", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await loadDiagram(page, demo);
+  const focused = await page.evaluate(async () => {
+    const byName = (name: string) => [...document.querySelectorAll("button")].find(b =>
+      (b.getAttribute("aria-label") || b.innerText.trim()) === name)!;
+    const targets = [];
+    for (const name of ["Structure", "Analysis", "Add"]) {
+      byName(name).click();
+      await Promise.resolve();
+      targets.push(document.activeElement?.getAttribute("aria-label"));
+    }
+    byName("Fit view").focus();
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    return [...targets, document.activeElement?.getAttribute("aria-label")];
+  });
+  expect(focused).toEqual(["Close utility panel", "Close utility panel", "Close creation library", "Fit view"]);
+  await page.keyboard.press("Enter");
+  await checkVisibleBounds(page, "Add", 9);
+});

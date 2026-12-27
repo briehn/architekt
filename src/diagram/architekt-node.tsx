@@ -1,3 +1,4 @@
+import { ComponentMark } from "./component-mark";
 import {
   Handle,
   type Node,
@@ -72,7 +73,6 @@ export function ArchitektNode({
   const rename = data.rename;
   const isRenaming = rename !== null;
   const kindPresentation = getComponentKindPresentation(data.kind);
-  const KindIcon = kindPresentation.Icon;
   const handlesAreConnectable = areArchitektNodeHandlesConnectable(
     isConnectable,
     isRenaming,
@@ -168,20 +168,16 @@ export function ArchitektNode({
         />
       ))}
       {rename === null ? (
-        <div className="flex flex-col items-start gap-0.5 text-left">
-          <span className="architekt-node__name text-sm font-semibold text-text-primary">
-            {data.name}
-          </span>
-          <span className="architekt-node__kind flex items-center gap-1 leading-4 text-text-muted">
-            <KindIcon
-              aria-hidden="true"
-              className="shrink-0"
-              focusable="false"
-              size={14}
-              strokeWidth={1.75}
-            />
-            <span>{kindPresentation.label}</span>
-          </span>
+        <div className="node-heading">
+          <ComponentMark kind={data.kind} />
+          <div className="flex min-w-0 flex-col items-start gap-0.5 text-left">
+            <span className="architekt-node__name text-sm font-semibold text-text-primary">
+              {data.name}
+            </span>
+            <span className="architekt-node__kind flex items-center gap-1 leading-4 text-text-muted">
+              <span>{kindPresentation.label}</span>
+            </span>
+          </div>
         </div>
       ) : (
         <form

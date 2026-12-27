@@ -12,6 +12,12 @@ import {
 import type { Connection, NodeChange } from "@xyflow/react";
 import { ChartNoAxesCombined, ClipboardList, FileText, LayoutGrid, ListTree, Maximize2, PanelsTopLeft, PanelRightClose, Redo2, Sparkles, Undo2, X } from "lucide-react";
 
+import { BookOpen } from "lucide-react";
+import { Brand, GettingStarted, Lesson, loadPracticeDocument, practiceChanged } from "./practice";
+import { ComponentMark } from "./component-mark";
+import { Inspector } from "./object-inspector";
+import { getConnectionKindLabel } from "../application/architecture-kind-labels";
+import { frameIsCurrent, type FrameRequest } from "./frame-drawing";
 import { areDesignContextsEqual } from "../application/design-context";
 
 import {
@@ -246,7 +252,7 @@ type ArchitectureEditorResetFailure = Extract<
   { readonly ok: false }
 >["error"];
 
-type ArchitectureEditorViewState =
+type WorkspaceState =
   | { readonly status: "loading" }
   | (EditableArchitectureEditorViewState & {
       readonly status: "ready";
@@ -263,7 +269,13 @@ type ArchitectureEditorViewState =
       readonly status: "memory-only";
     });
 
-type UtilityDockView = "structure" | "analysis" | "review" | "ai" | "design-brief" | "document-import" | "boundary-create" | "boundary-details" | null;
+type ArchitectureEditorViewState = WorkspaceState | (EditableArchitectureEditorViewState & {
+  readonly status: "practice";
+  readonly original: ArchitectureEditorState;
+  readonly workspace: Exclude<WorkspaceState, { status: "loading" }>;
+});
+
+type UtilityDockView = "inspect" | "examples" | "structure" | "analysis" | "review" | "ai" | "design-brief" | "document-import" | "boundary-create" | "boundary-details" | null;
 
 export type RenameDraft = Readonly<{
   componentId: ComponentId;
@@ -348,7 +360,6 @@ export function ComponentTypePicker({
     <div aria-label="Add component" className="workbench-component-picker flex flex-col gap-0.5" role="group">
       {COMPONENT_CREATION_KIND_ORDER.map((kind) => {
         const presentation = getComponentKindPresentation(kind);
-        const { Icon } = presentation;
 
         return (
           <button
@@ -358,7 +369,7 @@ export function ComponentTypePicker({
             onClick={() => onAddComponent(kind)}
             type="button"
           >
-            <Icon aria-hidden="true" className="size-4 shrink-0" />
+            <ComponentMark kind={kind} size={25} />
             <span className="truncate">{presentation.label}</span>
           </button>
         );
@@ -634,6 +645,9 @@ function isEditableKeyboardTarget(target: EventTarget | null): boolean {
 }
 
 export function ArchitectureEditor() {
+  const [firstVisit, setFirstVisit] = useState(false);
+  const [answer, setAnswer] = useState<"wait" | "queue" | null>(null);
+  const examplesToggleRef = useRef<HTMLButtonElement | null>(null);
   const [viewState, setViewState] = useState<ArchitectureEditorViewState>({
     status: "loading",
   });
@@ -641,12 +655,16 @@ export function ArchitectureEditor() {
     useState<RenameSession | null>(null);
   const [canvasNodeFocusRequest, setCanvasNodeFocusRequest] =
     useState<CanvasNodeFocusRequest | null>(null);
+  const [frameRequest, setFrameRequest] = useState<FrameRequest | null>(null);
+  const finishFrame = useCallback(() => setFrameRequest(null), []);
   const [nodeDragIsActive, setNodeDragIsActive] = useState(false);
   const [pendingPointerConnectionSource, setPendingPointerConnectionSource] =
     useState<PendingPointerConnectionSource | null>(null);
   const [selectedCanvasComponentIds, setSelectedCanvasComponentIds] =
     useState<ReadonlySet<ComponentId>>(() => new Set());
   const [selectedBoundaryId, setSelectedBoundaryId] = useState<BoundaryId | null>(null);
+  const [selectedConnectionId, setSelectedConnectionId] = useState<ConnectionId | null>(null);
+  const [query, setQuery] = useState("");
   const [dockView, setDockView] = useState<UtilityDockView>(null);
   const aiAccess = useArchitectureAiAccess();
   const [designBriefSession, setDesignBriefSession] = useState<DesignBriefSession | null>(null);
@@ -659,7 +677,6 @@ export function ArchitectureEditor() {
   const diagramCaptureRootRef = useRef<HTMLDivElement | null>(null);
   const [boundaryCreationPrefill, setBoundaryCreationPrefill] = useState<readonly ComponentId[]>([]);
   const [boundaryCreationSession, setBoundaryCreationSession] = useState(0);
-  const [detailsBoundaryId, setDetailsBoundaryId] = useState<BoundaryId | null>(null);
   const [creationLibraryIsOpen, setCreationLibraryIsOpen] = useState(false);
   const [generationReview, setGenerationReview] = useState<ArchitectureGenerationReviewState>({ status: "idle", prompt: "" });
   const [architectureReview, setArchitectureReview] = useState<ArchitectureReviewViewState>({ status: "idle", completed: null });
@@ -676,7 +693,6 @@ export function ArchitectureEditor() {
   const analysisToggleRef = useRef<HTMLButtonElement | null>(null);
   const reviewToggleRef = useRef<HTMLButtonElement | null>(null);
   const creationToggleRef = useRef<HTMLButtonElement | null>(null);
-  const boundaryCreateTriggerRef = useRef<HTMLButtonElement | null>(null);
   const dockCloseRef = useRef<HTMLButtonElement | null>(null);
   const creationCloseRef = useRef<HTMLButtonElement | null>(null);
   const storageRef = useRef<StorageLike | null>(null);
@@ -741,12 +757,37 @@ export function ArchitectureEditor() {
     if (voice?.status === "recording" || voice?.status === "requesting-permission" || voice?.status === "transcribing") voiceControllerRef.current?.cancel();
   }, [aiAccess.status]);
 
+  const inspectedId = dockView === "inspect" ? selectedConnectionId
+    ? "connection-" + selectedConnectionId : "component-" + [...selectedCanvasComponentIds][0]
+    : dockView === "boundary-details" ? selectedBoundaryId : null;
+  useLayoutEffect(() => {
+    if (dockView) dockCloseRef.current?.focus({ preventScroll: true });
+  }, [dockView, inspectedId]);
+
+  useLayoutEffect(() => {
+    if (creationLibraryIsOpen) creationCloseRef.current?.focus({ preventScroll: true });
+  }, [creationLibraryIsOpen]);
+
+  useEffect(() => {
+    if (!creationLibraryIsOpen || !dockView) return;
+    const narrow = window.matchMedia("(max-width: 1023px)");
+    function keepOneSheet(event: MediaQueryListEvent) {
+      if (!event.matches) return;
+      if (document.activeElement?.closest(".workbench-library")) {
+        dockCloseRef.current?.focus({ preventScroll: true });
+      }
+      setCreationLibraryIsOpen(false);
+    }
+    narrow.addEventListener("change", keepOneSheet);
+    return () => narrow.removeEventListener("change", keepOneSheet);
+  }, [creationLibraryIsOpen, dockView]);
+
   const guardVoiceDockExit = useCallback(() => {
     if (dockView !== "ai") return true;
     const voice = voiceControllerRef.current?.getState();
     if (voice?.status === "recording") {
       setVoiceExitMessage("Stop or Cancel recording first.");
-      window.requestAnimationFrame(() => document.getElementById("voice-stop-recording")?.focus());
+      document.getElementById("voice-stop-recording")?.focus();
       return false;
     }
     if (voice?.status === "requesting-permission") voiceControllerRef.current?.cancel();
@@ -835,10 +876,13 @@ export function ArchitectureEditor() {
         return;
       }
 
-      const freshHistory = createFreshExampleArchitectureEditorHistory();
+      const freshHistory = loadResult.status === "missing"
+        ? createArchitectureEditorHistory(createEmptyArchitectureEditorState())
+        : createFreshExampleArchitectureEditorHistory();
       const editorState = freshHistory.present;
 
       if (loadResult.status === "missing") {
+        setFirstVisit(true);
         autosaveBaselineRef.current = persistedEditorStateBaseline(editorState);
         setViewState({
           status: "ready",
@@ -911,6 +955,7 @@ export function ArchitectureEditor() {
       setPendingPointerConnectionSource(null);
       setSelectedCanvasComponentIds(new Set());
       setSelectedBoundaryId(null);
+      setSelectedConnectionId(null);
       closeRename(activeRenameComponentId);
 
       setViewState((currentViewState) => {
@@ -986,9 +1031,9 @@ export function ArchitectureEditor() {
         setDockView(null);
         setDesignBriefSession(null);
         if (dockView === "boundary-create") {
-          (window.matchMedia("(max-width: 1023px)").matches ? creationToggleRef : boundaryCreateTriggerRef).current?.focus();
+          creationToggleRef.current?.focus();
         } else {
-          (dockView === "ai" ? generationToggleRef : dockView === "review" ? reviewToggleRef : dockView === "analysis" ? analysisToggleRef : dockView === "design-brief" || dockView === "document-import" ? designBriefToggleRef : structureToggleRef).current?.focus();
+          (dockView === "examples" ? examplesToggleRef : dockView === "ai" ? generationToggleRef : dockView === "review" ? reviewToggleRef : dockView === "analysis" ? analysisToggleRef : dockView === "design-brief" || dockView === "document-import" ? designBriefToggleRef : structureToggleRef).current?.focus();
         }
       }
     }
@@ -1066,7 +1111,9 @@ export function ArchitectureEditor() {
 
   useEffect(() => {
     function handleBeforeUnload(event: BeforeUnloadEvent) {
-      if (!flushPendingSave()) {
+      const current = latestViewStateRef.current;
+      if ((current.status === "practice" && (practiceChanged(current.original, current.history.present) ||
+        (designBriefSession && isDesignBriefDirty(designBriefSession)) || renameSession)) || !flushPendingSave()) {
         event.preventDefault();
         event.returnValue = "";
       }
@@ -1091,7 +1138,7 @@ export function ArchitectureEditor() {
       window.removeEventListener("pagehide", handlePageHide);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [flushPendingSave]);
+  }, [flushPendingSave, designBriefSession, renameSession]);
 
   const autosaveGraph =
     viewState.status === "ready" ? viewState.history.present.graph : null;
@@ -1104,8 +1151,9 @@ export function ArchitectureEditor() {
       ? viewState.history.present.designContext
       : null;
 
-  const reviewGraph = viewState.status === "loading" ? null : viewState.history.present.graph;
-  const reviewContext = viewState.status === "loading" ? null : viewState.history.present.designContext;
+  const workspace = viewState.status === "practice" ? viewState.workspace : viewState;
+  const reviewGraph = workspace.status === "loading" ? null : workspace.history.present.graph;
+  const reviewContext = workspace.status === "loading" ? null : workspace.history.present.designContext;
   const reviewSnapshotResult = useMemo(() => {
     if (reviewGraph === null || reviewContext === null) return null;
     return prepareArchitectureReviewSnapshot(reviewGraph, reviewContext);
@@ -1150,11 +1198,23 @@ export function ArchitectureEditor() {
     };
   }, [autosaveGraph, autosaveNodePositions, autosaveDesignContext, persistEditorState]);
 
+  const currentDocument = viewState.status === "loading" ? null : viewState.history.present;
+  const drawing = useMemo(() => {
+    if (!currentDocument) return null;
+    const { graph, nodePositions, nodeMeasurements } = currentDocument;
+    const diagram = toReactFlowDiagram(graph, nodePositions);
+    return {
+      nodes: withReactFlowNodeMeasurements(diagram.nodes, nodeMeasurements),
+      edges: diagram.edges,
+      boundaryNodes: toBoundaryFlowNodes(graph, nodePositions, projectKnownNodeSizes(currentDocument)),
+    };
+  }, [currentDocument]);
+
   if (viewState.status === "loading") {
     return (
       <div className="workbench-shell">
         <header className="workbench-command-bar">
-          <h1 className="workbench-identity">Architekt</h1>
+          <Brand />
         </header>
         <div className="flex min-h-0 flex-1 items-center justify-center bg-canvas px-4" role="status">
           <p className="text-sm text-text-muted">Loading saved workspace…</p>
@@ -1163,7 +1223,9 @@ export function ArchitectureEditor() {
     );
   }
 
+  const practice = viewState.status === "practice" ? viewState : null;
   const { history, connectionRejection } = viewState;
+  if (frameRequest && !frameIsCurrent(frameRequest, history.present)) setFrameRequest(null);
   const editorState = history.present;
   const visibleDesignBriefSession = designBriefSession === null
     ? null
@@ -1177,19 +1239,7 @@ export function ArchitectureEditor() {
     nodeDragIsActive,
     renameSession !== null,
   );
-  const { nodes: diagramNodes, edges } = toReactFlowDiagram(
-    editorState.graph,
-    editorState.nodePositions,
-  );
-  const nodes = withReactFlowNodeMeasurements(
-    diagramNodes,
-    editorState.nodeMeasurements,
-  );
-  const boundaryNodes = toBoundaryFlowNodes(
-    editorState.graph,
-    editorState.nodePositions,
-    projectKnownNodeSizes(editorState),
-  );
+  const { nodes, edges, boundaryNodes } = drawing!;
   const activeSelectedBoundaryId = selectedBoundaryId !== null &&
     editorState.graph.getBoundaryById(selectedBoundaryId)
       ? selectedBoundaryId
@@ -1202,6 +1252,7 @@ export function ArchitectureEditor() {
       );
       if (changes.some((change) => change.type === "select" && change.selected)) {
         setSelectedBoundaryId(null);
+        setSelectedConnectionId(null);
       }
     }
 
@@ -1258,6 +1309,7 @@ export function ArchitectureEditor() {
 
   function handleBoundarySelected(boundaryId: BoundaryId | null) {
     setSelectedBoundaryId(boundaryId);
+    setSelectedConnectionId(null);
     if (boundaryId !== null) {
       setSelectedCanvasComponentIds(new Set());
       setPendingPointerConnectionSource(null);
@@ -1334,6 +1386,7 @@ export function ArchitectureEditor() {
       return history === current.history ? current : { ...current, history };
     });
     setSelectedBoundaryId(null);
+    setSelectedConnectionId(null);
   }
 
   function handleAddComponent(kind: ArchitectureComponentKind) {
@@ -1419,6 +1472,7 @@ export function ArchitectureEditor() {
     });
     setSelectedCanvasComponentIds(new Set());
     setSelectedBoundaryId(null);
+    setSelectedConnectionId(null);
     setPendingPointerConnectionSource(null);
     setCanvasNodeFocusRequest(null);
     generationControllerRef.current?.applied();
@@ -1821,6 +1875,7 @@ export function ArchitectureEditor() {
     setPendingPointerConnectionSource(null);
     setSelectedCanvasComponentIds(new Set());
     setSelectedBoundaryId(null);
+    setSelectedConnectionId(null);
     setDesignBriefSession(null);
     voiceControllerRef.current?.reset();
     generationControllerRef.current?.cancel();
@@ -1839,7 +1894,7 @@ export function ArchitectureEditor() {
   const connections = editorState.graph.getConnections();
   const boundaries = editorState.graph.getBoundaries();
   const boundaryEditDisabled = !canEditBoundaries(nodeDragIsActive, renameSession !== null, pendingPointerConnectionSource !== null);
-  const detailsBoundary = detailsBoundaryId === null ? undefined : editorState.graph.getBoundaryById(detailsBoundaryId);
+  const detailsBoundary = activeSelectedBoundaryId === null ? undefined : editorState.graph.getBoundaryById(activeSelectedBoundaryId);
   const pendingSourceName = pendingPointerConnectionSource === null
     ? null
     : components.find(
@@ -1862,13 +1917,226 @@ export function ArchitectureEditor() {
   }));
   const connectionRowsWithAmbiguity = connectionRows.map((row) => ({
     ...row,
-    isAmbiguous: connectionRows.some(
-      (otherRow) =>
-        otherRow.connection.id !== row.connection.id &&
-        otherRow.sourceName === row.sourceName &&
-        otherRow.targetName === row.targetName,
-    ),
+    isAmbiguous: (componentNameCounts.get(row.sourceName) ?? 0) > 1 ||
+      (componentNameCounts.get(row.targetName) ?? 0) > 1,
   }));
+  function displayName(id: ComponentId) {
+    const name = componentNamesById.get(id) ?? id;
+    return (componentNameCounts.get(name) ?? 0) > 1 ? `${name} (${id})` : name;
+  }
+  const searched = query.trim().toLowerCase();
+  const matches = (...fields: string[]) => fields.join(" ").toLowerCase().includes(searched);
+  const matchingComponents = components.filter(c => c.id === activeRenameComponentId ||
+    matches(c.name, c.id, getComponentKindPresentation(c.kind).label));
+  const matchingConnections = connectionRowsWithAmbiguity.filter(({ connection: c, sourceName, targetName }) =>
+    matches(sourceName, targetName, c.id, c.sourceComponentId, c.targetComponentId, getConnectionKindLabel(c.kind)));
+  const matchingBoundaries = boundaries.filter(b => matches(b.name, b.id));
+  const inspectedComponent = selectedCanvasComponentIds.size === 1
+    ? components.find(c => selectedCanvasComponentIds.has(c.id)) : undefined;
+  const inspectedRow = connectionRowsWithAmbiguity.find(row => row.connection.id === selectedConnectionId);
+  if (selectedConnectionId && !inspectedRow) setSelectedConnectionId(null);
+  if (dockView === "inspect" && !inspectedComponent && !inspectedRow) setDockView(null);
+  if (dockView === "boundary-details" && !detailsBoundary) setDockView("structure");
+
+  // Keep forms and in-progress reviews mounted during canvas selection,
+  // including the first click of an inline rename.
+  const protectPanel = dockView === "review" || dockView === "ai" || dockView === "design-brief" ||
+    dockView === "document-import" || dockView === "boundary-create";
+
+  function startInspection() {
+    if (boundaryEditDisabled || protectPanel) return false;
+    setDesignBriefSession(null);
+    setSelectedBoundaryId(null);
+    setCreationLibraryIsOpen(false);
+    setDockView("inspect");
+    return true;
+  }
+
+  function inspectComponent(id: ComponentId) {
+    if (!startInspection()) return;
+    setSelectedConnectionId(null);
+    setSelectedCanvasComponentIds(new Set([id]));
+  }
+
+  function inspectConnection(id: ConnectionId) {
+    if (!startInspection()) return;
+    setSelectedConnectionId(id);
+    setSelectedCanvasComponentIds(new Set());
+  }
+
+  function componentRow(component: ArchitectureComponent) {
+    return (
+      <li
+        className="flex min-w-0 flex-wrap items-center gap-1 py-2"
+        key={component.id}
+      >
+        {dockView === "structure" && <button className="object-row" type="button"
+          aria-label={`Inspect ${displayName(component.id)}`} onClick={() => inspectComponent(component.id)}>
+          <ComponentMark kind={component.kind} size={24} /> <span>{displayName(component.id)}</span>
+        </button>}
+        {renameSession?.origin === "list" &&
+        renameDraft?.componentId === component.id ? (
+          <div className="flex min-w-0 basis-full flex-col justify-center py-1">
+            <form
+              className="flex min-w-0 items-center gap-1"
+              onSubmit={handleRenameSubmit}
+            >
+              <label
+                className="sr-only"
+                htmlFor={`rename-component-${component.id}`}
+              >
+                Rename {component.name}
+              </label>
+              <input
+                aria-describedby={
+                  getRenameDraftValidationMessage(renameDraft)
+                    ? `rename-component-error-${component.id}`
+                    : undefined
+                }
+                aria-invalid={
+                  getRenameDraftValidationMessage(renameDraft)
+                    ? true
+                    : undefined
+                }
+                className="h-8 min-w-0 flex-1 rounded-md border border-border bg-surface px-2 text-sm text-text-primary outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-focus-ring"
+                id={`rename-component-${component.id}`}
+                onChange={(event) =>
+                  handleRenameDraftChange(
+                    component.id,
+                    event.target.value,
+                  )
+                }
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") {
+                    event.preventDefault();
+                    closeRename(component.id);
+                  }
+                }}
+                ref={renameInputRef}
+                type="text"
+                value={renameDraft.name}
+              />
+              <button
+                className="h-8 rounded-md bg-accent px-2 text-xs font-semibold text-on-accent enabled:hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring disabled:cursor-default disabled:bg-surface-subtle disabled:text-text-secondary"
+                disabled={renameDraft.name.trim().length === 0}
+                type="submit"
+              >
+                Save
+              </button>
+              <button
+                className="h-8 rounded-md border border-border bg-surface px-2 text-xs font-semibold text-text-primary transition-colors hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                onClick={() => closeRename(component.id)}
+                type="button"
+              >
+                Cancel
+              </button>
+            </form>
+            {getRenameDraftValidationMessage(renameDraft) ? (
+              <p
+                className="mt-1 text-sm text-danger"
+                id={`rename-component-error-${component.id}`}
+                role="alert"
+              >
+                {getRenameDraftValidationMessage(renameDraft)}
+              </p>
+            ) : null}
+          </div>
+        ) : (
+          <button
+            aria-label={`Rename ${displayName(component.id)}`}
+            className="min-w-0 basis-full truncate rounded-sm px-1 py-1 text-left text-sm font-medium text-text-primary transition-colors hover:bg-chrome-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+            onClick={() => startRename(component, "list")}
+            ref={(element) => {
+              if (element) {
+                nameControlRefs.current.set(component.id, element);
+              } else {
+                nameControlRefs.current.delete(component.id);
+              }
+            }}
+            type="button"
+          >
+            Rename
+          </button>
+        )}
+        <ComponentListKindSelect
+          accessibleName={getComponentListKindSelectAccessibleName(
+            component,
+            (componentNameCounts.get(component.name) ?? 0) > 1,
+          )}
+          onKindChange={(kind) =>
+            handleComponentKindChange(component.id, kind)
+          }
+          value={component.kind}
+        />
+        <button
+          aria-label={`Delete ${displayName(component.id)}`}
+          className="h-8 rounded-sm px-2 text-xs font-medium text-text-secondary transition-colors hover:bg-chrome-hover hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+          onClick={() => handleDeleteComponent(component.id)}
+          type="button"
+        >
+          Delete
+        </button>
+        {boundaries.length > 0 ? <div className="flex min-w-0 basis-full items-center gap-2 px-1"><span className="shrink-0 text-xs text-text-secondary">Boundary</span><BoundaryMembershipSelect boundaries={boundaries} componentId={component.id} componentName={component.name} currentBoundaryId={editorState.graph.getBoundaryContainingComponent(component.id)?.id ?? null} disabled={boundaryEditDisabled} onChange={(boundaryId) => {
+          withCurrentBoundaryHistory((currentHistory) => recordBoundaryMembershipChange(currentHistory, component.id, boundaryId), boundaryId === null ? `${component.name} removed from boundary. Undo is available.` : `${component.name} assigned to boundary. Undo is available.`);
+        }} /></div> : null}
+      </li>
+    );
+  }
+
+  function connectionRow({ connection, sourceName, targetName, isAmbiguous }: typeof connectionRowsWithAmbiguity[number]) {
+    return (
+      <li
+        className="flex min-w-0 flex-wrap items-center gap-1 py-2"
+        key={connection.id}
+      >
+        {dockView === "structure" && <button className="tool" type="button"
+          aria-label={`Inspect ${displayName(connection.sourceComponentId)} to ${displayName(connection.targetComponentId)}`}
+          onClick={() => inspectConnection(connection.id)}>Inspect</button>}
+        <span className="flex min-w-0 basis-full flex-col justify-center px-1 py-1">
+          <span className="break-words text-sm text-text-primary">
+            {sourceName} <span aria-hidden="true">→</span>
+            <span className="sr-only"> to </span>{" "}
+            {targetName}
+          </span>
+          {isAmbiguous ? (
+            <span className="mt-0.5 break-all font-mono text-xs text-text-muted">
+              {connection.sourceComponentId}{" "}
+              <span aria-hidden="true">→</span>
+              <span className="sr-only"> to </span>{" "}
+              {connection.targetComponentId}
+            </span>
+          ) : null}
+        </span>
+        <ConnectionListKindSelect
+          accessibleName={getConnectionListKindSelectAccessibleName(
+            connection,
+            sourceName,
+            targetName,
+            isAmbiguous,
+          )}
+          onKindChange={(kind) =>
+            handleConnectionKindChange(connection.id, kind)
+          }
+          value={connection.kind}
+        />
+        <button
+          aria-label={
+            isAmbiguous
+              ? `Delete connection from ${sourceName} (${connection.sourceComponentId}) to ${targetName} (${connection.targetComponentId})`
+              : `Delete connection from ${sourceName} to ${targetName}`
+          }
+          className="h-8 rounded-sm px-2 text-xs font-medium text-text-secondary transition-colors hover:bg-chrome-hover hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+          onClick={() =>
+            handleDeleteConnection(connection.id)
+          }
+          type="button"
+        >
+          Delete
+        </button>
+      </li>
+    );
+  }
+
   const recoveryDescription =
     viewState.status === "recovery-required"
       ? viewState.reason === "unsupported-schema-version"
@@ -1884,7 +2152,7 @@ export function ArchitectureEditor() {
     if (!guardVoiceDockExit()) return;
     if (view === "review" && dockView === "design-brief" && designBriefSession !== null && isDesignBriefDirty(designBriefSession)) {
       setReviewBriefBlockMessage(true);
-      window.requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(".design-brief-form button[type=submit]")?.focus());
+      document.querySelector<HTMLButtonElement>(".design-brief-form button[type=submit]")?.focus();
       return;
     }
     if (!confirmDiscardDesignBrief()) return;
@@ -1899,7 +2167,6 @@ export function ArchitectureEditor() {
     }
     setDesignBriefSession(view === "design-brief" ? createDesignBriefSession(editorState.designContext) : null);
     setDockView(view);
-    window.requestAnimationFrame(() => dockCloseRef.current?.focus());
   }
 
   function openBoundaryCreation() {
@@ -1911,12 +2178,10 @@ export function ArchitectureEditor() {
     setBoundaryCreationSession((session) => session + 1);
     setCreationLibraryIsOpen(false);
     setDockView("boundary-create");
-    window.requestAnimationFrame(() => dockCloseRef.current?.focus());
   }
 
   function focusBoundaryCreationTrigger() {
-    if (window.matchMedia("(max-width: 1023px)").matches) creationToggleRef.current?.focus();
-    else boundaryCreateTriggerRef.current?.focus();
+    creationToggleRef.current?.focus();
   }
 
   function openBoundaryDetails(boundaryId: BoundaryId) {
@@ -1924,10 +2189,9 @@ export function ArchitectureEditor() {
     if (!guardVoiceDockExit()) return;
     if (!confirmDiscardDesignBrief()) return;
     setDesignBriefSession(null);
-    setDetailsBoundaryId(boundaryId);
+    setCreationLibraryIsOpen(false);
     handleBoundarySelected(boundaryId);
     setDockView("boundary-details");
-    window.requestAnimationFrame(() => dockCloseRef.current?.focus());
   }
 
   function applyBoundaryEdit(result: BoundaryEditResult, announcement: string): BoundaryEditResult {
@@ -1955,7 +2219,7 @@ export function ArchitectureEditor() {
     setDockView(null);
     setDesignBriefSession(null);
     if (closingView === "boundary-create") focusBoundaryCreationTrigger();
-    else (closingView === "ai" ? generationToggleRef : closingView === "review" ? reviewToggleRef : closingView === "analysis" ? analysisToggleRef : closingView === "design-brief" || closingView === "document-import" ? designBriefToggleRef : structureToggleRef).current?.focus();
+    else (closingView === "examples" ? examplesToggleRef : closingView === "ai" ? generationToggleRef : closingView === "review" ? reviewToggleRef : closingView === "analysis" ? analysisToggleRef : closingView === "design-brief" || closingView === "document-import" ? designBriefToggleRef : structureToggleRef).current?.focus();
   }
 
   function exportCurrentDocument(format: "json" | "markdown") {
@@ -2042,7 +2306,7 @@ export function ArchitectureEditor() {
   function replaceFromPortableDocument(imported: ArchitectureEditorState) {
     if (nodeDragIsActive || dragStartHistoryRef.current !== null || renameSession !== null || pendingPointerConnectionSource !== null) return;
     const current = latestViewStateRef.current;
-    if (current.status === "loading" || current.status === "recovery-required") return;
+    if (current.status === "loading" || current.status === "practice" || current.status === "recovery-required") return;
     const nextHistory = applyPortableDocument(current.history, imported);
     reviewControllerRef.current?.clearForDocumentReplacement();
     setViewState((state) => state.status === "loading" || state.history !== current.history
@@ -2051,6 +2315,7 @@ export function ArchitectureEditor() {
     closeRename(null, "preserve-current");
     setSelectedCanvasComponentIds(new Set());
     setSelectedBoundaryId(null);
+    setSelectedConnectionId(null);
     setPendingPointerConnectionSource(null);
     setCanvasNodeFocusRequest(null);
     generationControllerRef.current?.cancel();
@@ -2076,7 +2341,7 @@ export function ArchitectureEditor() {
       setDesignBriefSession({ ...session, error: result.error });
       if (result.error.type === "invalid-field") {
         const invalidField = result.error.field;
-        window.requestAnimationFrame(() => document.getElementById(`design-brief-${invalidField}`)?.focus());
+        document.getElementById(`design-brief-${invalidField}`)?.focus();
       }
       return;
     }
@@ -2095,6 +2360,56 @@ export function ArchitectureEditor() {
     setViewState((state) => state.status === "loading" ? state : { ...state, announcement: "Unsaved Design Brief changes discarded." });
   }
 
+  function clearNavigation() {
+    setPendingPointerConnectionSource(null);
+    setSelectedCanvasComponentIds(new Set());
+    setSelectedBoundaryId(null);
+
+    setSelectedConnectionId(null);
+    setDesignBriefSession(null);
+    setCreationLibraryIsOpen(false);
+    setCanvasNodeFocusRequest(null);
+    setFrameRequest(null);
+    setPortableActionError(null);
+    setReviewBriefBlockMessage(false);
+    setQuery("");
+    setAnswer(null);
+    setDockView(null);
+  }
+
+  const switchingBlocked = boundaryEditDisabled || pngPreparing || voiceState.status !== "idle";
+  function enterPractice() {
+    if (viewState.status === "loading" || viewState.status === "practice" || switchingBlocked ||
+      !confirmDiscardDesignBrief() || !flushPendingSave()) return;
+    // Park the entire workspace including Undo/Redo. A successful flush
+    // should also clear an earlier failed-save warning on return.
+    const original = loadPracticeDocument();
+    clearNavigation();
+    setViewState({
+      status: "practice", original,
+      workspace: viewState.status === "ready" ? { ...viewState, saveFailure: null } : viewState,
+      history: createArchitectureEditorHistory(original), connectionRejection: null,
+    });
+    setDockView("examples");
+  }
+
+  const practiceDirty = practice !== null && practiceChanged(practice.original, editorState);
+  function exitPractice() {
+    if (!practice || nodeDragIsActive || pngPreparing || !confirmDiscardDesignBrief()) return;
+    if ((practiceDirty || renameSession) && !window.confirm("Discard your practice changes and exit? Export JSON from the Design Brief first to keep a copy.")) return;
+    clearNavigation();
+    setRenameSession(null);
+    setViewState(practice.workspace);
+    examplesToggleRef.current?.focus();
+  }
+
+  if (firstVisit && !practice) {
+    return <GettingStarted onExample={enterPractice} onBlank={() => {
+      persistEditorState(editorState);
+      setFirstVisit(false);
+    }} />;
+  }
+
   function startArchitectureReview() {
     if (!aiAccess.enabled) return;
     const current = latestViewStateRef.current;
@@ -2102,7 +2417,7 @@ export function ArchitectureEditor() {
     if (designBriefSession !== null && isDesignBriefDirty(designBriefSession)) {
       setDockView("design-brief");
       setReviewBriefBlockMessage(true);
-      window.requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(".design-brief-form button[type=submit]")?.focus());
+      document.querySelector<HTMLButtonElement>(".design-brief-form button[type=submit]")?.focus();
       return;
     }
     void reviewControllerRef.current?.start(current.history.present.graph, current.history.present.designContext);
@@ -2111,28 +2426,11 @@ export function ArchitectureEditor() {
   return (
     <div className="workbench-shell">
       <header className="workbench-command-bar">
-        <h1 className="workbench-identity">Architekt</h1>
+        <Brand />
         <button aria-controls={dockView === "design-brief" ? "workbench-utility-dock" : undefined} aria-expanded={dockView === "design-brief"} aria-label={`Open Design Brief: ${getDesignBriefTitle(editorState.designContext)}`} aria-pressed={dockView === "design-brief"} className="workbench-document-title" onClick={() => openDock("design-brief")} ref={designBriefToggleRef} title={getDesignBriefTitle(editorState.designContext)} type="button">
-          <FileText aria-hidden="true" className="size-4 shrink-0" /><span className="min-w-0 truncate">{getDesignBriefTitle(editorState.designContext)}</span>
+          <FileText aria-hidden="true" className="size-4 shrink-0" /><span className="min-w-0 truncate">{getDesignBriefTitle(editorState.designContext)}</span><span className="brief-action">Design Brief</span>
         </button>
         <div className="workbench-command-actions" role="group" aria-label="Workspace actions">
-          <button
-            aria-expanded={creationLibraryIsOpen}
-            className="workbench-command workbench-mobile-create"
-            onClick={() => {
-              if (!guardVoiceDockExit()) return;
-              if (!confirmDiscardDesignBrief()) return;
-              setDockView(null);
-              setDesignBriefSession(null);
-              setCreationLibraryIsOpen((open) => !open);
-              window.requestAnimationFrame(() => creationCloseRef.current?.focus());
-            }}
-            ref={creationToggleRef}
-            type="button"
-          >
-            <LayoutGrid aria-hidden="true" className="size-4" />
-            <span>Add</span>
-          </button>
           <div aria-label="History controls" className="workbench-history" role="group">
             <button aria-label="Undo" title="Undo" className="workbench-command" disabled={!undoIsAvailable} onClick={() => navigateHistory("undo")} type="button">
               <Undo2 aria-hidden="true" className="size-4" /><span>Undo</span>
@@ -2142,20 +2440,8 @@ export function ArchitectureEditor() {
             </button>
           </div>
           <AutoLayoutButton disabled={!autoLayoutIsAvailable} onAutoLayout={handleAutoLayout} />
-          <button aria-label="Fit view" className="workbench-command" disabled={components.length === 0} onClick={() => setViewState((state) => state.status === "loading" ? state : { ...state, fitViewRequestId: (state.fitViewRequestId ?? 0) + 1 })} type="button">
+          <button aria-label="Fit view" className="workbench-command" disabled={components.length === 0} onClick={() => setFrameRequest({ ...editorState })} type="button">
             <Maximize2 aria-hidden="true" className="size-4" /><span>Fit view</span>
-          </button>
-          <button aria-expanded={dockView === "structure"} aria-controls={dockView === "structure" ? "workbench-utility-dock" : undefined} aria-pressed={dockView === "structure"} className="workbench-command" onClick={() => openDock("structure")} ref={structureToggleRef} type="button">
-            <ListTree aria-hidden="true" className="size-4" /><span>Structure</span>
-          </button>
-          <button aria-expanded={dockView === "analysis"} aria-controls={dockView === "analysis" ? "workbench-utility-dock" : undefined} aria-pressed={dockView === "analysis"} className="workbench-command" onClick={() => openDock("analysis")} ref={analysisToggleRef} type="button">
-            <ChartNoAxesCombined aria-hidden="true" className="size-4" /><span>Analysis</span>
-          </button>
-          <button aria-expanded={dockView === "review"} aria-controls={dockView === "review" ? "workbench-utility-dock" : undefined} aria-pressed={dockView === "review"} className="workbench-command" onClick={() => openDock("review")} ref={reviewToggleRef} type="button">
-            <ClipboardList aria-hidden="true" className="size-4" /><span>Review</span>
-          </button>
-          <button aria-label="Generate architecture" aria-expanded={dockView === "ai"} aria-controls={dockView === "ai" ? "workbench-utility-dock" : undefined} aria-pressed={dockView === "ai"} className="workbench-command workbench-command--generate" onClick={() => openDock("ai")} ref={generationToggleRef} type="button">
-            <Sparkles aria-hidden="true" className="size-4" /><span>Generate<span className="workbench-command-detail"> architecture</span></span>
           </button>
         </div>
       </header>
@@ -2239,7 +2525,51 @@ export function ArchitectureEditor() {
         </p>
       </div>
 
+      {practice && <div className="practice-strip">
+        <span><strong>Practice copy</strong> · Changes lost on reload</span>
+        <button type="button" className="tool" disabled={nodeDragIsActive || pngPreparing} onClick={exitPractice}>{firstVisit ? "Exit example" : "Return to workspace"}</button>
+      </div>}
       <div className="workbench-body">
+        <nav className="switchboard" aria-label="Workspace tools">
+          <button
+            aria-expanded={creationLibraryIsOpen}
+            className="workbench-command"
+            onClick={() => {
+              if (window.matchMedia("(max-width: 1023px)").matches) {
+                if (!guardVoiceDockExit() || !confirmDiscardDesignBrief()) return;
+                setDockView(null);
+                setDesignBriefSession(null);
+              }
+              setCreationLibraryIsOpen((open) => !open);
+            }}
+            ref={creationToggleRef}
+            type="button"
+          >
+            <LayoutGrid aria-hidden="true" className="size-4" />
+            <span>Add</span>
+          </button>
+
+          <button aria-expanded={dockView === "structure"} aria-controls={dockView === "structure" ? "workbench-utility-dock" : undefined} aria-pressed={dockView === "structure"} className="workbench-command" onClick={() => openDock("structure")} ref={structureToggleRef} type="button">
+            <ListTree aria-hidden="true" className="size-4" /><span>Structure</span>
+          </button>
+          <button aria-expanded={dockView === "analysis"} aria-controls={dockView === "analysis" ? "workbench-utility-dock" : undefined} aria-pressed={dockView === "analysis"} className="workbench-command" onClick={() => openDock("analysis")} ref={analysisToggleRef} type="button">
+            <ChartNoAxesCombined aria-hidden="true" className="size-4" /><span>Analysis</span>
+          </button>
+
+          <button className="workbench-command" ref={examplesToggleRef} aria-pressed={dockView === "examples"} type="button" onClick={() => openDock("examples")}>
+            <BookOpen aria-hidden="true" className="size-4" /><span>{practice ? "Guide" : "Examples"}</span>
+          </button>
+          {!practice && <div className="ai-tools" role="group" aria-label="AI tools">
+            <span>AI tools</span>
+          <button aria-expanded={dockView === "review"} aria-controls={dockView === "review" ? "workbench-utility-dock" : undefined} aria-pressed={dockView === "review"} className="workbench-command" onClick={() => openDock("review")} ref={reviewToggleRef} type="button">
+            <ClipboardList aria-hidden="true" className="size-4" /><span>Review</span>
+          </button>
+          <button aria-label="Generate architecture" aria-expanded={dockView === "ai"} aria-controls={dockView === "ai" ? "workbench-utility-dock" : undefined} aria-pressed={dockView === "ai"} className="workbench-command workbench-command--generate" onClick={() => openDock("ai")} ref={generationToggleRef} type="button">
+            <Sparkles aria-hidden="true" className="size-4" /><span>Generate</span>
+          </button>
+
+          </div>}
+        </nav>
         <aside aria-label="Creation library" className={`workbench-library ${creationLibraryIsOpen ? "is-open" : ""}`}>
           <div className="workbench-pane-heading">
             <h2>Components</h2>
@@ -2247,25 +2577,25 @@ export function ArchitectureEditor() {
           </div>
           <ComponentTypePicker onAddComponent={(kind) => {
             handleAddComponent(kind);
-            if (creationLibraryIsOpen) {
+            if (window.matchMedia("(max-width: 1023px)").matches) {
               setCreationLibraryIsOpen(false);
               creationToggleRef.current?.focus();
             }
           }} />
           <div className="boundary-create-entry mt-3 border-t border-border pt-2">
-            <button aria-label="Create boundary" className="flex min-h-10 w-full min-w-0 items-center gap-3 rounded-sm px-2.5 text-left text-sm text-text-primary hover:bg-chrome-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:opacity-50" disabled={boundaryEditDisabled} onClick={openBoundaryCreation} ref={boundaryCreateTriggerRef} type="button">
+            <button aria-label="Create boundary" className="flex min-h-10 w-full min-w-0 items-center gap-3 rounded-sm px-2.5 text-left text-sm text-text-primary hover:bg-chrome-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:opacity-50" disabled={boundaryEditDisabled} onClick={openBoundaryCreation} type="button">
               <PanelsTopLeft aria-hidden="true" className="size-4 shrink-0" /><span>Boundary</span>
             </button>
           </div>
         </aside>
 
         {dockView !== null ? (
-          <aside aria-label={`${dockView === "ai" ? "AI" : dockView === "review" ? "Review" : dockView === "analysis" ? "Analysis" : dockView === "design-brief" ? "Design Brief" : dockView === "document-import" ? "Import document" : dockView.startsWith("boundary-") ? "Boundary" : "Structure"} utility panel`} className="workbench-dock" id="workbench-utility-dock">
+          <aside aria-label={`${dockView === "ai" ? "AI" : dockView === "review" ? "Review" : dockView === "analysis" ? "Analysis" : dockView === "design-brief" ? "Design Brief" : dockView === "document-import" ? "Import document" : dockView === "inspect" ? "Inspector" : dockView === "examples" ? practice ? "Guide" : "Examples" : dockView.startsWith("boundary-") ? "Boundary" : "Structure"} utility panel`} className="workbench-dock" id="workbench-utility-dock">
             <div className="workbench-pane-heading">
-              <h2>{dockView === "ai" ? "Generate architecture" : dockView === "review" ? "Grounded review" : dockView === "analysis" ? "Analysis" : dockView === "design-brief" ? "Design Brief" : dockView === "document-import" ? "Import document" : dockView === "boundary-create" ? "Create boundary" : dockView === "boundary-details" ? "Boundary details" : "Structure"}</h2>
+              <h2>{dockView === "ai" ? "Generate architecture" : dockView === "review" ? "Grounded review" : dockView === "analysis" ? "Analysis" : dockView === "design-brief" ? "Design Brief" : dockView === "document-import" ? "Import document" : dockView === "boundary-create" ? "Create boundary" : dockView === "boundary-details" ? "Boundary details" : dockView === "inspect" ? "Inspector" : dockView === "examples" ? practice ? "Guide" : "Examples" : "Structure"}</h2>
               <button aria-label="Close utility panel" className="workbench-pane-close" onClick={closeDock} ref={dockCloseRef} type="button"><PanelRightClose aria-hidden="true" className="size-4" /></button>
             </div>
-            <div className="workbench-dock-content">
+            <div className="workbench-dock-content" key={inspectedId ?? dockView}>
               {dockView === "ai" || dockView === "review" ? <ArchitectureAiAccessPanel access={aiAccess} /> : null}
               {dockView === "ai" ? (
                 <ArchitectureGenerationPanel
@@ -2293,6 +2623,35 @@ export function ArchitectureEditor() {
                   onVoiceDiscard={() => { voiceControllerRef.current?.discard(); }}
                 />
               ) : null}
+              {dockView === "examples" && (practice ? <Lesson
+                answer={answer} onAnswer={setAnswer} changed={practiceDirty}
+                canEdit={!boundaryEditDisabled}
+                canUndoLesson={history.past.at(-1)?.graph === practice.original.graph &&
+                  !connections.some(c => c.id === "links-clicks") && connections.length === 6 && components.length === 8}
+                onShow={id => {
+                  if (boundaryEditDisabled) return;
+                  const component = components.find(c => c.id === id);
+                  if (!component) return;
+                  setSelectedBoundaryId(null);
+                  setSelectedConnectionId(null);
+                  setSelectedCanvasComponentIds(new Set([component.id]));
+                  setFrameRequest({ ...editorState, ids: [component.id, ...connections
+                    .filter(c => c.targetComponentId === id).map(c => c.sourceComponentId)] });
+                }}
+                onRemove={() => {
+                  const link = connections.find(c => c.id === "links-clicks");
+                  if (link && !practiceDirty) handleDeleteConnection(link.id);
+                }}
+                onUndo={() => navigateHistory("undo")}
+                onBrief={() => openDock("design-brief")}
+                onClose={closeDock}
+              /> : <section className="lesson">
+                <h3>URL shortener</h3>
+                <p>How can a short link redirect a visitor without waiting for click reporting?</p>
+                <p>Explore eight components and an optional lesson in a temporary copy. Your workspace stays separate. Export practice changes before leaving to keep them.</p>
+                {switchingBlocked && <p>Finish your current edit, export or voice session first.</p>}
+                <button className="tool primary" type="button" disabled={switchingBlocked} onClick={enterPractice}>Open practice copy</button>
+              </section>)}
               {dockView === "analysis" ? <ArchitectureAnalysisPanel graph={editorState.graph} /> : null}
               {dockView === "review" ? <ArchitectureReviewPanel
                 state={architectureReview}
@@ -2313,7 +2672,7 @@ export function ArchitectureEditor() {
                     <button className="design-brief-secondary" disabled={isDesignBriefDirty(visibleDesignBriefSession) || nodeDragIsActive || renameSession !== null} onClick={() => exportCurrentDocument("json")} type="button">Export JSON</button>
                     <button className="design-brief-secondary" disabled={isDesignBriefDirty(visibleDesignBriefSession) || nodeDragIsActive || renameSession !== null} onClick={() => exportCurrentDocument("markdown")} type="button">Export Markdown</button>
                     <button className="design-brief-secondary" disabled={isDesignBriefDirty(visibleDesignBriefSession) || nodeDragIsActive || renameSession !== null || editorState.graph.getComponents().length === 0 || pngPreparing} onClick={() => { void exportCurrentDiagramPng(); }} ref={pngExportButtonRef} type="button">{pngPreparing ? "Preparing PNG…" : "Export PNG"}</button>
-                    <button className="design-brief-secondary" onClick={() => openDock("document-import")} type="button">Import JSON</button>
+                    {!practice && <button className="design-brief-secondary" onClick={() => openDock("document-import")} type="button">Import JSON</button>}
                   </div>
                   {isDesignBriefDirty(visibleDesignBriefSession) ? <p className="mt-2 text-xs text-text-secondary">Save or Cancel your draft before exporting.</p> : null}
                   {editorState.graph.getComponents().length === 0 ? <p className="mt-2 text-xs text-text-secondary">Add a component to export a diagram.</p> : null}
@@ -2344,26 +2703,49 @@ export function ArchitectureEditor() {
                   `Boundary ${name.trim()} created. Undo is available.`,
                 );
                 if (result.ok) {
-                  setDetailsBoundaryId(id);
+
                   setSelectedBoundaryId(id);
+                  setSelectedConnectionId(null);
                   setSelectedCanvasComponentIds(new Set());
                   setDockView("boundary-details");
-                  window.requestAnimationFrame(() => dockCloseRef.current?.focus());
                 }
                 return result;
               }} /> : null}
-              {dockView === "boundary-details" ? detailsBoundary ? <BoundaryDetails boundary={detailsBoundary} disabled={boundaryEditDisabled} graph={editorState.graph} key={detailsBoundary.id} onBack={() => { setDockView("structure"); window.requestAnimationFrame(() => dockCloseRef.current?.focus()); }} onDelete={() => {
+              {dockView === "boundary-details" ? detailsBoundary ? <BoundaryDetails onInspect={inspectComponent} displayName={displayName}
+                onFocus={() => setFrameRequest({ ...editorState, ids: boundaryNodes.filter(n => n.data.boundaryId === detailsBoundary.id).map(n => n.id) })}
+                boundary={detailsBoundary} disabled={boundaryEditDisabled} graph={editorState.graph} key={detailsBoundary.id} onBack={() => { setDockView("structure"); }} onDelete={() => {
                 const result = withCurrentBoundaryHistory((currentHistory) => recordBoundaryDeletion(currentHistory, detailsBoundary.id), `Boundary ${detailsBoundary.name} deleted. Components and connections remain. Undo is available.`);
-                if (result.ok) { setSelectedBoundaryId(null); setDockView("structure"); window.requestAnimationFrame(() => dockCloseRef.current?.focus()); }
+                if (result.ok) { setSelectedBoundaryId(null); setDockView("structure"); }
                 return result;
               }} onRename={(name) => withCurrentBoundaryHistory((currentHistory) => recordBoundaryRename(currentHistory, detailsBoundary.id, name), `Boundary renamed to ${name.trim()}. Undo is available.`)} onAssign={(componentId) => withCurrentBoundaryHistory((currentHistory) => recordBoundaryMembershipChange(currentHistory, componentId, detailsBoundary.id), "Component added to boundary. Undo is available.")} onRemove={(componentId) => withCurrentBoundaryHistory((currentHistory) => recordBoundaryMembershipChange(currentHistory, componentId, null), "Component removed from boundary. Undo is available.")} /> : <div><p className="text-sm text-text-secondary">This boundary no longer exists.</p><button className="mt-2 text-sm text-accent-ink underline" onClick={() => setDockView("structure")} type="button">Back to Structure</button></div> : null}
+              {dockView === "inspect" && <Inspector
+                component={inspectedComponent}
+                connection={inspectedRow?.connection}
+                components={components}
+                connections={connections}
+                boundary={inspectedComponent ? editorState.graph.getBoundaryContainingComponent(inspectedComponent.id) ?? undefined : undefined}
+                name={displayName}
+                onComponent={inspectComponent}
+                onBoundary={openBoundaryDetails}
+                onConnection={inspectConnection}
+                onLesson={practice && !practiceDirty ? () => openDock("examples") : undefined}
+                onStructure={() => openDock("structure")}
+                onFocus={ids => setFrameRequest({ ...editorState, ids })}
+                onConnect={(sourceComponentId, targetComponentId) => submitConnection({
+                  id: createConnectionId(), kind: "generic", sourceComponentId, targetComponentId,
+                }, true)}
+              >
+                <ul>{inspectedComponent ? componentRow(inspectedComponent) : inspectedRow && connectionRow(inspectedRow)}</ul>
+              </Inspector>}
               {dockView === "structure" ? (
         <div className="space-y-6">
-          {boundaries.length > 0 ? (
+          <input type="search" className="structure-search" aria-label="Search Structure" placeholder="Search by name, type or ID" value={query} onChange={event => setQuery(event.target.value)} />
+          {searched && <p role="status" className="text-sm text-text-secondary">{matchingBoundaries.length + matchingComponents.length + matchingConnections.length} matches</p>}
+          {matchingBoundaries.length > 0 ? (
             <section>
               <h3 className="workbench-section-label">Boundaries</h3>
               <ul aria-label="Boundaries" className="mt-1 divide-y divide-border/60">
-                {boundaries.map((boundary) => (
+                {matchingBoundaries.map((boundary) => (
                   <li className="min-w-0 py-1 text-sm" key={boundary.id}>
                     <button aria-label={`Open boundary ${getBoundaryDisplayName(boundary, boundaries)} (${boundary.memberComponentIds.length} ${boundary.memberComponentIds.length === 1 ? "member" : "members"})`} aria-current={activeSelectedBoundaryId === boundary.id ? "true" : undefined} className="flex min-h-9 w-full min-w-0 items-center justify-between gap-2 rounded-sm px-1 text-left hover:bg-chrome-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:opacity-50" disabled={boundaryEditDisabled} onClick={() => openBoundaryDetails(boundary.id)} type="button">
                       <span className="min-w-0 truncate text-text-primary" title={getBoundaryDisplayName(boundary, boundaries)}>{boundary.name}{boundaries.some((other) => other.id !== boundary.id && other.name === boundary.name) ? <span className="block truncate font-mono text-xs text-text-muted">{boundary.id}</span> : null}</span>
@@ -2378,127 +2760,16 @@ export function ArchitectureEditor() {
             <h3 className="workbench-section-label">
               Components
             </h3>
-            {components.length > 0 ? (
+            {matchingComponents.length > 0 ? (
               <ul
                 aria-label="Components"
                 className="mt-1 divide-y divide-border/60"
               >
-                {components.map((component) => (
-                  <li
-                    className="flex min-w-0 flex-wrap items-center gap-1 py-2"
-                    key={component.id}
-                  >
-                    {renameSession?.origin === "list" &&
-                    renameDraft?.componentId === component.id ? (
-                      <div className="flex min-w-0 basis-full flex-col justify-center py-1">
-                        <form
-                          className="flex min-w-0 items-center gap-1"
-                          onSubmit={handleRenameSubmit}
-                        >
-                          <label
-                            className="sr-only"
-                            htmlFor={`rename-component-${component.id}`}
-                          >
-                            Rename {component.name}
-                          </label>
-                          <input
-                            aria-describedby={
-                              getRenameDraftValidationMessage(renameDraft)
-                                ? `rename-component-error-${component.id}`
-                                : undefined
-                            }
-                            aria-invalid={
-                              getRenameDraftValidationMessage(renameDraft)
-                                ? true
-                                : undefined
-                            }
-                            className="h-8 min-w-0 flex-1 rounded-md border border-border bg-surface px-2 text-sm text-text-primary outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-focus-ring"
-                            id={`rename-component-${component.id}`}
-                            onChange={(event) =>
-                              handleRenameDraftChange(
-                                component.id,
-                                event.target.value,
-                              )
-                            }
-                            onKeyDown={(event) => {
-                              if (event.key === "Escape") {
-                                event.preventDefault();
-                                closeRename(component.id);
-                              }
-                            }}
-                            ref={renameInputRef}
-                            type="text"
-                            value={renameDraft.name}
-                          />
-                          <button
-                            className="h-8 rounded-md bg-accent px-2 text-xs font-semibold text-on-accent enabled:hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring disabled:cursor-default disabled:bg-surface-subtle disabled:text-text-secondary"
-                            disabled={renameDraft.name.trim().length === 0}
-                            type="submit"
-                          >
-                            Save
-                          </button>
-                          <button
-                            className="h-8 rounded-md border border-border bg-surface px-2 text-xs font-semibold text-text-primary transition-colors hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-                            onClick={() => closeRename(component.id)}
-                            type="button"
-                          >
-                            Cancel
-                          </button>
-                        </form>
-                        {getRenameDraftValidationMessage(renameDraft) ? (
-                          <p
-                            className="mt-1 text-sm text-danger"
-                            id={`rename-component-error-${component.id}`}
-                            role="alert"
-                          >
-                            {getRenameDraftValidationMessage(renameDraft)}
-                          </p>
-                        ) : null}
-                      </div>
-                    ) : (
-                      <button
-                        aria-label={`Rename ${component.name}`}
-                        className="min-w-0 basis-full truncate rounded-sm px-1 py-1 text-left text-sm font-medium text-text-primary transition-colors hover:bg-chrome-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-                        onClick={() => startRename(component, "list")}
-                        ref={(element) => {
-                          if (element) {
-                            nameControlRefs.current.set(component.id, element);
-                          } else {
-                            nameControlRefs.current.delete(component.id);
-                          }
-                        }}
-                        type="button"
-                      >
-                        {component.name}
-                      </button>
-                    )}
-                    <ComponentListKindSelect
-                      accessibleName={getComponentListKindSelectAccessibleName(
-                        component,
-                        (componentNameCounts.get(component.name) ?? 0) > 1,
-                      )}
-                      onKindChange={(kind) =>
-                        handleComponentKindChange(component.id, kind)
-                      }
-                      value={component.kind}
-                    />
-                    <button
-                      aria-label={`Delete ${component.name}`}
-                      className="h-8 rounded-sm px-2 text-xs font-medium text-text-secondary transition-colors hover:bg-chrome-hover hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-                      onClick={() => handleDeleteComponent(component.id)}
-                      type="button"
-                    >
-                      Delete
-                    </button>
-                    {boundaries.length > 0 ? <div className="flex min-w-0 basis-full items-center gap-2 px-1"><span className="shrink-0 text-xs text-text-secondary">Boundary</span><BoundaryMembershipSelect boundaries={boundaries} componentId={component.id} componentName={component.name} currentBoundaryId={editorState.graph.getBoundaryContainingComponent(component.id)?.id ?? null} disabled={boundaryEditDisabled} onChange={(boundaryId) => {
-                      withCurrentBoundaryHistory((currentHistory) => recordBoundaryMembershipChange(currentHistory, component.id, boundaryId), boundaryId === null ? `${component.name} removed from boundary. Undo is available.` : `${component.name} assigned to boundary. Undo is available.`);
-                    }} /></div> : null}
-                  </li>
-                ))}
+                {matchingComponents.map(componentRow)}
               </ul>
             ) : (
               <p className="mt-2 text-sm text-text-muted">
-                No components yet.
+                {searched ? "No matching components." : "No components yet."}
               </p>
             )}
           </div>
@@ -2507,70 +2778,16 @@ export function ArchitectureEditor() {
             <h3 className="workbench-section-label">
               Connections
             </h3>
-            {connectionRowsWithAmbiguity.length > 0 ? (
+            {matchingConnections.length > 0 ? (
               <ul
                 aria-label="Connections"
                 className="mt-1 divide-y divide-border/60"
               >
-                {connectionRowsWithAmbiguity.map(
-                  ({
-                    connection,
-                    sourceName,
-                    targetName,
-                    isAmbiguous,
-                  }) => (
-                    <li
-                      className="flex min-w-0 flex-wrap items-center gap-1 py-2"
-                      key={connection.id}
-                    >
-                      <span className="flex min-w-0 basis-full flex-col justify-center px-1 py-1">
-                        <span className="break-words text-sm text-text-primary">
-                          {sourceName} <span aria-hidden="true">→</span>
-                          <span className="sr-only"> to </span>{" "}
-                          {targetName}
-                        </span>
-                        {isAmbiguous ? (
-                          <span className="mt-0.5 break-all font-mono text-xs text-text-muted">
-                            {connection.sourceComponentId}{" "}
-                            <span aria-hidden="true">→</span>
-                            <span className="sr-only"> to </span>{" "}
-                            {connection.targetComponentId}
-                          </span>
-                        ) : null}
-                      </span>
-                      <ConnectionListKindSelect
-                        accessibleName={getConnectionListKindSelectAccessibleName(
-                          connection,
-                          sourceName,
-                          targetName,
-                          isAmbiguous,
-                        )}
-                        onKindChange={(kind) =>
-                          handleConnectionKindChange(connection.id, kind)
-                        }
-                        value={connection.kind}
-                      />
-                      <button
-                        aria-label={
-                          isAmbiguous
-                            ? `Delete connection from ${sourceName} (${connection.sourceComponentId}) to ${targetName} (${connection.targetComponentId})`
-                            : `Delete connection from ${sourceName} to ${targetName}`
-                        }
-                        className="h-8 rounded-sm px-2 text-xs font-medium text-text-secondary transition-colors hover:bg-chrome-hover hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-                        onClick={() =>
-                          handleDeleteConnection(connection.id)
-                        }
-                        type="button"
-                      >
-                        Delete
-                      </button>
-                    </li>
-                  ),
-                )}
+                {matchingConnections.map(connectionRow)}
               </ul>
             ) : (
               <p className="mt-2 text-sm text-text-muted">
-                No connections yet.
+                {searched ? "No matching connections." : "No connections yet."}
               </p>
             )}
           </div>
@@ -2581,7 +2798,24 @@ export function ArchitectureEditor() {
         ) : null}
 
       <div className="workbench-canvas" ref={diagramCaptureRootRef}>
+        {components.length === 0 && !creationLibraryIsOpen && !dockView && <div className="blank-start">
+          <h2>Add your first component</h2>
+          <p>Start with a client or a service. Connect two components using their side handles or the inspector.</p>
+          <button className="tool primary" type="button" onClick={() => creationToggleRef.current?.click()}>Choose a component</button>
+        </div>}
         <StaticDiagram
+          key={practice ? "practice" : "workspace"}
+          onInspectComponent={protectPanel ? undefined : inspectComponent}
+          onInspectConnection={protectPanel ? undefined : inspectConnection}
+          onInspectBoundary={protectPanel ? undefined : openBoundaryDetails}
+          selectedConnectionId={selectedConnectionId}
+          onClearInspection={() => {
+            if (renameSession || pendingPointerConnectionSource) return;
+            if (dockView === "inspect" || dockView === "boundary-details") setDockView(null);
+            setSelectedConnectionId(null);
+            setSelectedBoundaryId(null);
+            setSelectedCanvasComponentIds(new Set());
+          }}
           selectedComponentIds={selectedCanvasComponentIds}
           selectedBoundaryId={activeSelectedBoundaryId}
           boundaryNodes={boundaryNodes}
@@ -2603,6 +2837,8 @@ export function ArchitectureEditor() {
           canvasRename={canvasRename}
           activeRenameComponentId={activeRenameComponentId}
           nodes={nodes}
+          frameRequest={frameRequest}
+          finishFrame={finishFrame}
           fitViewRequestId={viewState.fitViewRequestId ?? 0}
           edges={edges}
           onConnect={handleConnect}

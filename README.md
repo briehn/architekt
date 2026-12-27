@@ -2,11 +2,13 @@
 
 [**Open the live workbench**](https://architekt-theta.vercel.app/) · [Sample architecture JSON](docs/demo/url-shortener.architekt.json)
 
-Start with the example on the canvas or add a component. Select an anchor on each of two components to connect them. Open the document title to save a Design Brief, import JSON or export your work.
+The live link opens the published manual editor. This checkout includes the local Switchboard candidate. On a first visit, choose **Explore an example** or **Start blank**. A saved document opens directly, including an empty one.
 
 The public editor needs no account, invite or key. It saves to this browser on this site. Export JSON to keep a backup or move to another device. Generate, Voice Transcription and Grounded Review are disabled in the public demo.
 
 Architekt is a personal software-engineering project I built to explore how a system-design workbench can combine structured modeling, deterministic analysis, and grounded AI reasoning.
+
+Published workbench before Switchboard
 
 ![Architekt Workbench showing a URL shortener, Click analytics boundary, and saved Design Brief](docs/screenshots/workbench.png)
 
@@ -24,12 +26,12 @@ System design is often captured in static diagrams or discussed in free-form AI 
 
 ## From idea to architecture
 
-1. **Edit the diagram.** Choose component and connection kinds, group components into boundaries and use Auto-layout or Fit view. Undo and Redo let you revisit edits.
+1. **Build and inspect.** Use **Add** to open the library, then choose a component. Select a component to see its neighbors, change its type or connect it to a destination. You can also join two side handles. Select an arrow or boundary header to inspect it. Search **Structure** for small or overlapping objects. **Fit view** frames the drawing and **Focus** frames a selection.
 2. **Record the reasoning.** The Design Brief holds requirements, assumptions, open questions, decisions and tradeoffs alongside the diagram.
 3. **Inspect the model.** Analysis computes structural and semantic observations locally. It can identify disconnected components and cycles without changing the architecture.
 4. **Take the work elsewhere.** Export editable V5 JSON, readable Markdown or a complete-diagram PNG. JSON import previews the replacement and lets you undo it.
 
-The [prepared URL-shortener architecture](docs/demo/url-shortener.architekt.json) runs through this workflow. Its [Markdown artifact](docs/demo/url-shortener.md) and [PNG artifact](docs/screenshots/portable-diagram.png) were exported from Architekt. The diagram models click reporting off the redirect path; the Brief records the assumptions and tradeoffs behind that choice.
+**Examples** opens a temporary copy of the [URL shortener](docs/demo/url-shortener.architekt.json). Predict whether a redirect should wait for click reporting, inspect the lookup and reporting branches, remove the reporting link and Undo. Dismiss the guide at any time. The document title opens the Design Brief and export actions. Export practice edits before returning or reloading. To continue in your saved workspace, return and import the JSON through the usual replacement preview. The original [Markdown](docs/demo/url-shortener.md) and [PNG](docs/screenshots/portable-diagram.png) illustrate the document formats.
 
 ## Engineering highlights
 
@@ -62,7 +64,7 @@ Try the [public editor walkthrough](docs/demo/demo-script.md#public-editor-walkt
 
 ## Current status and limits
 
-Architekt is a personal portfolio project. The public release supports local editing and deterministic Analysis. Traffic simulation is future work. On narrow screens, choosing Fit while a panel is still opening can leave part of the diagram obscured. Select Fit again once the panel is open.
+The local M1B implementation builds on merged R2A. The public release still serves the earlier manual editor. Its mobile Fit issue can require a second Fit after opening a panel. The local command reads the visible pane directly. Traffic simulation remains future work.
 
 The Design Brief is user-authored context, not verified architecture fact, and Grounded Review is advisory rather than a correctness verdict. Dense diagrams can be hard to read. Voice v1 is verified for English with a physical microphone on Windows desktop Chrome, Edge, and Brave; mobile microphone behavior, Safari, Firefox, macOS, multilingual transcription, and actual screen-reader speech remain unverified.
 

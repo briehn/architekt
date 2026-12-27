@@ -1,17 +1,21 @@
+import { seedWorkspace } from "./saved-workspace";
 import { expect, test } from "@playwright/test";
 
 test("editing, history, Structure, and Fit view work together", async ({ page }) => {
+  await seedWorkspace(page);
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Architekt" })).toBeVisible();
   const initialNodes = await page.locator(".react-flow__node-architekt").count();
 
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByRole("button", { name: "Add Service component" }).click();
   await expect(page.locator(".react-flow__node-architekt")).toHaveCount(initialNodes + 1);
 
   const viewport = page.locator(".react-flow__viewport");
   const transformBeforeZoom = await viewport.getAttribute("style");
   await page.locator(".workbench-canvas").hover({ position: { x: 80, y: 80 } });
-  await page.mouse.wheel(0, -600);
+  // A two-node workspace can already be at maximum zoom on wide screens.
+  await page.mouse.wheel(0, 600);
   await expect.poll(() => viewport.getAttribute("style")).not.toBe(transformBeforeZoom);
   const transformAfterZoom = await viewport.getAttribute("style");
 
@@ -33,7 +37,9 @@ test("editing, history, Structure, and Fit view work together", async ({ page })
 });
 
 test("an accepted edit survives an immediate refresh", async ({ page }) => {
+  await seedWorkspace(page);
   await page.goto("/");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByRole("button", { name: "Add Queue component" })).toBeVisible();
   await page.getByRole("button", { name: "Add Queue component" }).click();
   await page.reload();
@@ -44,6 +50,7 @@ test("an accepted edit survives an immediate refresh", async ({ page }) => {
 
 test("Fit view includes a boundary on a narrow canvas with Structure open", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  await seedWorkspace(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByRole("button", { name: "Create boundary" }).click();
@@ -68,7 +75,9 @@ test("Fit view includes a boundary on a narrow canvas with Structure open", asyn
 });
 
 test("a failed local write keeps the edit available for Retry", async ({ page }) => {
+  await seedWorkspace(page);
   await page.goto("/");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByRole("button", { name: "Add Cache component" })).toBeVisible();
   await page.evaluate(() => {
     const originalSetItem = Storage.prototype.setItem;

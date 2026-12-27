@@ -2,6 +2,14 @@
 
 Use the [prepared URL-shortener document](url-shortener.architekt.json) in the same browser origin as the demo. Its [Markdown](url-shortener.md) and [PNG](../screenshots/portable-diagram.png) are real local exports from the Workbench. Keep a clean browser profile for the public/no-invite state and a separately invited profile for paid AI. Do not put the invite in the recording, URL, or repository.
 
+## Local Switchboard walkthrough
+
+1. Start with an empty browser profile. Choose **Explore an example**. Returning visitors can use **Examples** and **Open practice copy**.
+2. Predict whether a redirect should wait for reporting. Select **Redirect Cache** and **URL Database** in the guide. Explain the extra read on a cache miss.
+3. Follow **Click Events** to **Analytics Worker**. Remove the reporting link, notice that the lookup still has its two links and choose **Undo removal**. Read the saved decision in the Design Brief. This is an authored example.
+4. Choose **Structure**, search for the worker and inspect its neighbors. Use **Focus**, then **Fit view**. Open Analysis and explain what the checks cover.
+5. Export practice JSON before leaving if you want the edits. Return to your workspace, open the document title and use the preview to import only if replacement is intended. For a blank start, choose **Add** and create a service.
+
 ## Public editor walkthrough
 
 With AI disabled, open the document title, choose **Import JSON**, select the prepared file, check the preview and choose **Replace document**. Use **Fit view**, inspect Click analytics, change a connection kind and Undo. Show Analysis, the saved Design Brief and local exports. This walkthrough needs no invite.

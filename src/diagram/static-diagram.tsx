@@ -1,19 +1,24 @@
 "use client";
 
-import { useEffect, useRef, type CSSProperties } from "react";
+import { FrameDrawing, type FrameRequest } from "./frame-drawing";
+import { Minus, Plus } from "lucide-react";
+import { planWires } from "./wire-layout";
+import { useEffect, useMemo, useRef, type CSSProperties } from "react";
 import {
   Background,
   BackgroundVariant,
   ConnectionMode,
   ReactFlow,
   useReactFlow,
+  useStore,
+  Panel,
   type OnConnect,
   type OnNodeDrag,
   type OnNodesChange,
   type ReactFlowInstance,
 } from "@xyflow/react";
 
-import type { BoundaryId, ComponentId } from "../domain/identifiers";
+import type { BoundaryId, ComponentId, ConnectionId } from "../domain/identifiers";
 import type { DiagramPosition } from "./diagram-layout";
 import {
   BoundaryNode,
@@ -48,7 +53,7 @@ import {
 } from "./reciprocal-edge-renderer";
 
 const nodeTypes = { architekt: ArchitektNode, boundary: BoundaryNode };
-const edgeTypes = { reciprocal: ReciprocalArchitectureEdge };
+const edgeTypes = { reciprocal: ReciprocalArchitectureEdge, wire: ReciprocalArchitectureEdge };
 const semanticEdgeLabelStyle = {
   fill: "var(--text-secondary)",
   fontSize: 12,
@@ -81,6 +86,16 @@ export function consumeFitViewRequest(
   return requestId;
 }
 
+function ZoomTools({ cancel }: { cancel?(): void }) {
+  const flow = useReactFlow();
+  const zoom = useStore(state => Math.round(state.transform[2] * 100));
+  return <Panel position="bottom-left" className="zoom-tools">
+    <button type="button" disabled={zoom <= 1} aria-label="Zoom out" onClick={() => { cancel?.(); void flow.zoomOut(); }}><Minus size={16} aria-hidden="true"/></button>
+    <span>{zoom}%</span>
+    <button type="button" disabled={zoom >= 200} aria-label="Zoom in" onClick={() => { cancel?.(); void flow.zoomIn(); }}><Plus size={16} aria-hidden="true"/></button>
+  </Panel>;
+}
+
 function FitViewRequest({
   requestId,
 }: Readonly<{ requestId: number }>) {
@@ -109,6 +124,11 @@ type StaticDiagramProps = {
   nodes: ArchitectureFlowNode[];
   edges: ArchitectureFlowEdge[];
   boundaryNodes?: readonly BoundaryFlowNode[];
+  onInspectComponent?(id: ComponentId): void;
+  onInspectConnection?(id: ConnectionId): void;
+  onInspectBoundary?(id: BoundaryId): void;
+  onClearInspection?(): void;
+  selectedConnectionId?: ConnectionId | null;
   selectedBoundaryId?: BoundaryId | null;
   selectedComponentIds?: ReadonlySet<ComponentId>;
   onSelectedNodesDelete?(componentIds: readonly ComponentId[]): void;
@@ -127,6 +147,8 @@ type StaticDiagramProps = {
   activeRenameComponentId?: ComponentId | null;
   canvasNodeFocusRequest: CanvasNodeFocusRequest | null;
   fitViewRequestId: number;
+  frameRequest?: FrameRequest | null;
+  finishFrame?(): void;
   pendingPointerConnectionSource?: PendingPointerConnectionSource | null;
   onPointerAnchorActivated?(componentId: ComponentId, side: DiagramAnchorSide): void;
   onPointerConnectionCancelled?(): void;
@@ -191,6 +213,7 @@ export function StaticDiagram({
   nodes,
   edges,
   boundaryNodes = [],
+  onInspectComponent, onInspectConnection, onInspectBoundary, onClearInspection, selectedConnectionId,
   selectedBoundaryId = null,
   selectedComponentIds = new Set(),
   onSelectedNodesDelete,
@@ -209,11 +232,13 @@ export function StaticDiagram({
   activeRenameComponentId = null,
   canvasNodeFocusRequest,
   fitViewRequestId,
+  frameRequest, finishFrame,
   pendingPointerConnectionSource = null,
   onPointerAnchorActivated,
   onPointerConnectionCancelled,
   onNodeRenameRequested,
 }: StaticDiagramProps) {
+  const pane = useRef<HTMLDivElement>(null);
   const nativeConnectionDragStarted = useRef(false);
   const nameCounts = new Map<string, number>();
   for (const node of nodes) {
@@ -284,20 +309,37 @@ export function StaticDiagram({
     selected: node.data.boundaryId === selectedBoundaryId,
     data: {
       ...node.data,
-      onSelect: () => onBoundarySelected?.(node.data.boundaryId),
+      onSelect: () => (onInspectBoundary ?? onBoundarySelected)?.(node.data.boundaryId),
       onMove: (delta) => onBoundaryKeyboardMove?.(node.data.boundaryId, delta),
       onDelete: () => onBoundaryDelete?.(node.data.boundaryId),
     },
   }));
-  const architektEdges = withReciprocalEdgeTypes(
-    withArchitectureEdgePresentation(
-      withAdaptiveEdgeAnchors(edges, nodes),
-      nodes,
-    ),
-  ).map((edge) => ({ ...edge, selectable: false, deletable: false }));
+  const wires = useMemo(() => planWires(
+    withReciprocalEdgeTypes(withArchitectureEdgePresentation(withAdaptiveEdgeAnchors(edges, nodes), nodes)),
+    nodes, boundaryNodes,
+  ), [edges, nodes, boundaryNodes]);
+  const architektEdges = useMemo(() => wires.map(edge => {
+    const incident = selectedComponentIds.has(edge.source as ComponentId) || selectedComponentIds.has(edge.target as ComponentId);
+    return {
+      ...edge, selected: edge.id === selectedConnectionId, selectable: false, deletable: false,
+      className: [incident ? "incident" : "", edge.data.wire.crowded ? "crowded" : ""].join(" "),
+    };
+  }), [wires, selectedConnectionId, selectedComponentIds]);
 
   return (
-    <div className="architekt-diagram h-full min-h-0 w-full">
+    <div ref={pane} className="architekt-diagram h-full min-h-0 w-full"
+      onKeyDownCapture={event => {
+        if (event.key !== "Enter" || !(event.target instanceof Element)) return;
+        const target = event.target;
+        if (!target.matches(".react-flow__node-architekt, .react-flow__edge")) return;
+        const id = target.getAttribute("data-id");
+        const component = nodes.find(node => node.id === id);
+        const edge = edges.find(edge => edge.id === id);
+        if (target.matches(".react-flow__edge") && edge) onInspectConnection?.(edge.id as ConnectionId);
+        else if (component) onInspectComponent?.(component.data.componentId);
+        event.preventDefault();
+        event.stopPropagation();
+      }}>
       <p className="sr-only" id={ANCHOR_KEYBOARD_INSTRUCTIONS_ID}>
         {ANCHOR_KEYBOARD_INSTRUCTIONS}
       </p>
@@ -306,7 +348,14 @@ export function StaticDiagram({
         edges={architektEdges}
         onConnect={onConnect}
         onConnectStart={handleConnectStart}
-        onPaneClick={onPointerConnectionCancelled}
+        onPaneClick={() => { onPointerConnectionCancelled?.(); onClearInspection?.(); }}
+        onNodeClick={(event, node) => {
+          if (event.metaKey || event.ctrlKey || event.shiftKey ||
+            (event.target instanceof Element && event.target.closest(".react-flow__handle, form, input"))) return;
+          const component = nodes.find(item => item.id === node.id);
+          if (component) onInspectComponent?.(component.data.componentId);
+        }}
+        onEdgeClick={(_, edge) => onInspectConnection?.(edge.id as ConnectionId)}
         onNodeDragStart={(event, node, nodes) => {
           const boundary = boundaryNodesById.get(node.id);
           if (boundary) onBoundaryDragStart?.(boundary.data.boundaryId, node.position);
@@ -364,7 +413,14 @@ export function StaticDiagram({
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
         fitView
-        minZoom={0.1}
+        minZoom={0.01}
+        onInit={flow => pane.current?.toggleAttribute("data-overview", flow.getZoom() < 0.64)}
+        onMove={(_, viewport) => {
+          const root = pane.current;
+          const overview = viewport.zoom < 0.64;
+          if (root && overview !== root.hasAttribute("data-overview")) root.toggleAttribute("data-overview", overview);
+        }}
+        onMoveStart={(event) => { if (event && frameRequest) finishFrame?.(); }}
         nodesDraggable
         nodesConnectable
         connectionMode={ConnectionMode.Loose}
@@ -375,6 +431,8 @@ export function StaticDiagram({
         deleteKeyCode={["Delete", "Backspace"]}
         edgesReconnectable={false}
       >
+        {frameRequest && finishFrame && <FrameDrawing nodes={[...interactiveBoundaryNodes, ...architektNodes]} pane={pane} request={frameRequest} finish={finishFrame} />}
+        {nodes.length > 0 && <ZoomTools cancel={finishFrame} />}
         <FitViewRequest requestId={fitViewRequestId} />
         <Background
           variant={BackgroundVariant.Dots}

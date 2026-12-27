@@ -1,3 +1,4 @@
+import { seedWorkspace } from "./saved-workspace";
 import { expect, test, type Page } from "@playwright/test";
 
 test.beforeEach(async ({ page }) => {
@@ -43,6 +44,7 @@ test("expired access during recording releases tracks without uploading audio", 
   let uploads = 0;
   await page.route("**/api/ai-access/status", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ status: access }) }));
   await page.route("**/api/architecture/transcribe", (route) => { uploads++; return route.abort(); });
+  await seedWorkspace(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Generate architecture" }).click();
   await panel(page).getByRole("button", { name: "Speak" }).click();
@@ -62,6 +64,7 @@ test("synthetic microphone produces an editable transcript through the existing 
     connections: [{ sourceRef: "client", targetRef: "api", kind: "request-response" }],
     summary: "A small client and API design.", assumptions: [],
   }) }));
+  await seedWorkspace(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Generate architecture" }).click();
   await panel(page).getByRole("button", { name: "Speak" }).click();
@@ -91,6 +94,7 @@ test("synthetic microphone produces an editable transcript through the existing 
 
 test("permission denial and canceled pending permission preserve typed text", async ({ page }) => {
   await installSyntheticMicrophone(page);
+  await seedWorkspace(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Generate architecture" }).click();
   const prompt = panel(page).getByRole("textbox", { name: "Describe your system" });
@@ -114,6 +118,7 @@ test("voice controls fit the lower sheet and dark theme", async ({ page }) => {
   await installSyntheticMicrophone(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: "dark" });
+  await seedWorkspace(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Generate architecture" }).click();
   await panel(page).getByRole("button", { name: "Speak" }).click();
@@ -134,6 +139,7 @@ test("retry retains audio, long transcripts remain editable, and record again pr
       ? route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: { type: "provider-unavailable", retryable: true, message: "untrusted" } }) })
       : route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ transcript: "x".repeat(5001) }) });
   });
+  await seedWorkspace(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Generate architecture" }).click();
   await panel(page).getByRole("button", { name: "Speak" }).click();
@@ -159,6 +165,7 @@ test("recording blocks dock exit; page hiding releases the microphone without up
   await installSyntheticMicrophone(page);
   let uploads = 0;
   await page.route("**/api/architecture/transcribe", (route) => { uploads += 1; return route.abort(); });
+  await seedWorkspace(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Generate architecture" }).click();
   await panel(page).getByRole("button", { name: "Speak" }).click();
@@ -178,6 +185,7 @@ test("recording blocks dock exit; page hiding releases the microphone without up
 
 test("unsupported recording leaves typed generation available", async ({ page }) => {
   await page.addInitScript(() => { Object.defineProperty(window, "MediaRecorder", { configurable: true, value: undefined }); });
+  await seedWorkspace(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Generate architecture" }).click();
   await expect(panel(page).getByRole("button", { name: "Speak" })).toBeDisabled();
@@ -189,6 +197,7 @@ test("unsupported recording leaves typed generation available", async ({ page })
 test("confirmed document replacement clears transient transcript", async ({ page }) => {
   await installSyntheticMicrophone(page);
   await page.route("**/api/architecture/transcribe", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ transcript: "Unpersisted voice draft" }) }));
+  await seedWorkspace(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Generate architecture" }).click();
   await panel(page).getByRole("button", { name: "Speak" }).click();
@@ -233,6 +242,7 @@ test("transcription may finish with the dock closed and announces the retained t
     await new Promise<void>((resolve) => { complete = resolve; });
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ transcript: "Background completion" }) });
   });
+  await seedWorkspace(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Generate architecture" }).click();
   await panel(page).getByRole("button", { name: "Speak" }).click();
@@ -251,6 +261,7 @@ test("transcription may finish with the dock closed and announces the retained t
 test("non-retryable transcription failure keeps the existing prompt", async ({ page }) => {
   await installSyntheticMicrophone(page);
   await page.route("**/api/architecture/transcribe", (route) => route.fulfill({ status: 422, contentType: "application/json", body: JSON.stringify({ error: { type: "invalid-transcription", retryable: false, message: "raw provider message" } }) }));
+  await seedWorkspace(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Generate architecture" }).click();
   const prompt = panel(page).getByRole("textbox", { name: "Describe your system" });
