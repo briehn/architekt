@@ -7,6 +7,9 @@ const eslintConfig = defineConfig([
   ...nextTs,
   // Override default ignores of eslint-config-next.
   globalIgnores([
+    // Vendored tooling duplicated in the two editor integrations.
+    ".agents/skills/impeccable/scripts/**",
+    ".cursor/skills/impeccable/scripts/**",
     // Default ignores of eslint-config-next:
     ".next/**",
     "out/**",

@@ -31,7 +31,8 @@ colors:
   accent: "#4F46E5"
   accent-ink-light: "#4338CA"
   accent-ink-dark: "#A5B4FC"
-  accent-hover: "#6366F1"
+  on-accent: "#FFFFFF"
+  accent-hover: "#4338CA"
   accent-soft-light: "#E0E7FF"
   accent-soft-dark: "#1E1B4B"
   focus-ring-light: "#6366F1"
@@ -135,13 +136,15 @@ Use Inter for product UI and reserve monospace for identifiers, protocols, capac
 
 Use a 4px base unit and an 8px rhythm for most product spacing. The command bar is compact and the canvas fills the remaining viewport height; it is not inside a padded dashboard card. At widths of at least 1024px, a narrow labeled creation library sits left of the canvas and an optional 320px utility dock sits right. The dock scrolls independently and never reduces canvas height. Structure holds component, connection, and boundary listings; boundary creation/details, Analysis, Review, and AI use the same dock one at a time. Opening, closing, and switching views are transient UI state.
 
-Below 1024px, the creation library and utility dock become dismissible lower sheets capped below half the workspace height. The command bar wraps into compact labeled rows, retains direct access to Generate, Add, Auto-layout, Structure, Analysis, Review, and the document title, and leaves the upper canvas visible. Undo/Redo may use accessible icon buttons at these widths. Sheet contents scroll independently; focus moves to the close control on opening and returns to the trigger on closing. Boundary creation appears first in the mobile Add sheet so it is visible without scrolling through component kinds.
+Below 1024px, the creation library and utility dock become dismissible lower sheets capped below half the workspace height. The title shares a row with the identity. Add leads the local editing actions, followed by history, Auto-layout and Fit view. Structure, Analysis, Review and Generate stay directly reachable. When space is tight, history uses named icons and Generate keeps its full accessible name. The visible canvas ends where the sheet begins. Sheet contents scroll independently; focus moves to the close control on opening and returns to the trigger on closing. Boundary creation appears first in the mobile Add sheet so it is visible without scrolling through component kinds.
 
 ## Design Brief interaction
 
 Architekt remains the product identity; a separate compact document-title button shows the canonical title or the presentation-only “Untitled architecture” fallback. It opens the existing utility dock, with visual truncation and the full title available to assistive technology. The dock edits one transient four-field plain-text draft: title, requirements and constraints, assumptions and open questions, and decisions and tradeoffs. Short guidance encourages choice → reason → alternative → downside without imposing a structured record. The diagram stays primary, and the dock scrolls independently.
 
 Save validates and commits all fields as one history step; Cancel restores the saved brief while leaving the dock open. Dirty drafts require an explicit native discard confirmation before closing or switching views. A clean draft follows Undo/Redo; if the saved brief changes under a dirty draft, the user must choose to load the saved brief or keep the draft before saving. Save is unavailable during node or boundary dragging. These notes express user intent; Analysis checks only modeled structure and AI does not author the brief in v1.
+
+Rename Save and primary boundary actions pair white text with indigo in either theme. Hover deepens the fill, keyboard focus adds an offset outline and disabled controls use secondary text on a subtle surface.
 
 The top of the Design Brief dock contains four compact document actions: Export JSON, Export Markdown, Export PNG, and Import JSON. Exports use committed content only, wait for a dirty brief draft to be resolved, and are unavailable during node/boundary dragging or inline rename. Markdown preserves the user-authored brief as escaped prose and lists modeled components, boundaries, and directed relationships without coordinates or renderer data. PNG needs a modeled component and captures the entire diagram in the existing light palette, without the drafting grid, editor chrome, selection, or focus marks. While it prepares, the PNG action is disabled and its status is announced; a reduced-resolution success is announced. Import JSON opens another view in the same dock after the existing dirty-draft decision. A native file picker leads to a concise title/count/brief preview and an explicit Replace document action; Cancel leaves the current workspace alone. The copy states full-document replacement and one-step Undo. The lower-sheet layout and focus behavior remain the same at narrow widths.
 

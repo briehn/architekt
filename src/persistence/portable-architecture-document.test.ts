@@ -67,6 +67,36 @@ describe("portable architecture document", () => {
     expect(state.nodeMeasurements).toBe(beforeMeasurements);
   });
 
+  it.each([
+    { offset: -16, prefix: "" }, // Phase 0 compact boundary fixture
+    { offset: -1, prefix: "界" },
+    { offset: 0, prefix: "🚀" },
+    { offset: 1, prefix: "界" },
+  ])("keeps every byte at the compact limit $offset with '$prefix'", ({ offset, prefix }) => {
+    const size = PORTABLE_ARCHITECTURE_DOCUMENT_MAX_BYTES + offset;
+    const document = toPersistedArchitectureEditorDocument(empty);
+    const boundary = { id: "group" as BoundaryId, name: prefix, memberComponentIds: [] };
+    const fixture = { ...document, graph: { ...document.graph, boundaries: [boundary] } };
+    boundary.name += "a".repeat(size - new TextEncoder().encode(JSON.stringify(fixture)).length);
+    const graph = empty.graph.addBoundary(boundary);
+    if (!graph.ok) throw new Error("Invalid boundary fixture");
+    const exported = exportPortableArchitectureDocument({ ...empty, graph: graph.graph });
+
+    expect(new TextEncoder().encode(exported.json).length).toBe(size);
+    expect(JSON.parse(exported.json)).toEqual(fixture);
+    const parsed = parsePortableArchitectureDocument(exported.json);
+    if (offset > 0) {
+      expect(exported.kind).toBe("recovery");
+      expect(exported.filename).toBe("architecture.recovery.json");
+      expect(parsed).toEqual({ ok: false, error: "file-too-large" });
+    } else {
+      expect(exported.kind).toBe("portable");
+      expect(exported.filename).toBe("architecture.architekt.json");
+      if (!parsed.ok) throw new Error("Export should be importable");
+      expect(toPersistedArchitectureEditorDocument(parsed.state)).toEqual(fixture);
+    }
+  });
+
   it("makes safe, bounded filenames without changing the title", () => {
     expect(portableArchitectureFilename("" )).toBe("architecture.architekt.json");
     expect(portableArchitectureFilename("../CON\\payments: * A?" )).toBe("con-payments-a.architekt.json");

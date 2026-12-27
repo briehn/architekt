@@ -1,8 +1,17 @@
 # Architekt TODO
 
-## Current milestone: Public Demo Release Hardening
+## R0 • Local release candidate
 
-**Status: Slices 1–3 complete; public deployment still pending.** Transitive vulnerabilities and conditional Review wording are patched. Generate, Transcribe, and Review now require trusted access and shared Redis admission before provider construction. Production-browser mocked-admission acceptance passed in Edge, Chrome, and Brave. Public server-funded AI remains blocked until Slice 4 verifies actual deployed Vercel, Redis, and HTTPS behavior.
+Awaiting owner acceptance. The candidate covers the production audit, compatible development fixes, the 2 MiB portable document boundary, mobile Fit, rename contrast and command visibility. Recheck a clean install, both audits, TypeScript, lint, unit tests and production browser regressions on the candidate revision. Local results do not establish deployed behavior.
+
+* [ ] **Publication** requires separate authorization. Record the exact SHA and fresh CI result before promotion.
+* [ ] **R1** covers the anonymous editor over HTTPS with AI disabled in Preview and Production. Follow the [release runbook](docs/public-demo-runbook.md), including rollback.
+* [ ] **R2 blocker** Resolve ambiguous provider completion before enabling paid AI. Inject timeouts, connection failures and caller aborts across Generate, Transcribe and Review. Verify that unknown remote completion holds concurrency until expiry and known completion releases once. Check charged units, disposable Redis and deployed controls separately.
+* [ ] **Before traffic overlays** Resolve overlapping edge labels. Include the 20-component, 27-connection fixture, reciprocal paths, crossings, group headers, long labels, focus, zoom and exports. Fit is an overview. Detailed inspection at low zoom remains a separate usability concern.
+
+## Public demo hardening history
+
+**Status: Slices 1–3 complete; public deployment still pending.** Slice 1 addressed the advisories known at that time. Audit results must be refreshed for every candidate. Generate, Transcribe, and Review now require trusted access and shared Redis admission before provider construction. Production-browser mocked-admission acceptance passed in Edge, Chrome, and Brave. Public server-funded AI remains blocked until Slice 4 verifies actual deployed Vercel, Redis, and HTTPS behavior.
 
 * [x] Slice 1: transitive remediation, Review conditional wording, and current-state documentation cleanup
 * [x] Slice 2: one-time invites, short-lived HttpOnly sessions, atomic Redis admission/reservations, operator controls, access endpoints, and fail-closed tests
@@ -13,7 +22,7 @@
 
 ## Completed milestone: Grounded Architecture Review v1
 
-**Status: Complete.** The [dated live evaluation](docs/evaluations/grounded-review-2026-10-11.md) compares ten frozen cases on Luna and Sol medium, records targeted repeats and bounds checks, and verifies the real-provider Workbench flow in Windows Chrome and Edge plus Brave smoke. Sol medium is the selected Review default. Review stays advisory and transient; controlled access and rate/budget controls remain required before anonymous public paid use.
+**Status: Complete.** The [dated live evaluation](docs/evaluations/grounded-review-2026-10-11.md) compares ten frozen cases on Luna and Sol medium, records targeted repeats and bounds checks, and verifies the real-provider Workbench flow in Windows Chrome and Edge plus Brave smoke. Sol medium is the selected Review default. Review stays advisory and transient; server admission is implemented and funded deployment remains gated.
 
 * [x] Slice 1: versioned review snapshot, deterministic facts, exact Design Brief excerpts, alias-only evidence catalog, strict provider-result validation, injected service, and cancellation
 * [x] Slice 2: server endpoint and provider adapter with bounded requests, authoritative Analysis, safe failure mapping, and [frozen ten-case evaluation inputs](docs/evaluations/grounded-review-v1-fixtures.json) with [rubric](docs/evaluations/grounded-review-v1-rubric.md)

@@ -491,7 +491,8 @@ export function AutoLayoutButton({
   return (
     <button
       aria-label="Auto-layout"
-    className="workbench-command"
+      title="Auto-layout"
+      className="workbench-command"
       disabled={disabled}
       onClick={onAutoLayout}
       type="button"
@@ -1963,8 +1964,16 @@ export function ArchitectureEditor() {
     try {
       const canonical = latestViewStateRef.current;
       if (canonical.status === "loading") return;
+      let description = format === "json" ? "JSON" : "Markdown";
       if (format === "json") {
         const exported = exportPortableArchitectureDocument(canonical.history.present);
+        if (exported.kind === "recovery") {
+          if (!window.confirm(
+            "This document exceeds the 2 MiB import limit even as compact JSON. Download a complete recovery copy? " +
+            "Keep the original copy safe. To reimport, shorten long names or notes in a duplicate until it fits. Your workspace will stay unchanged.",
+          )) return;
+          description = "recovery copy";
+        }
         downloadArchitectureFile(new Blob([exported.json], { type: "application/json;charset=utf-8" }), exported.filename);
       } else {
         const exported = exportArchitectureMarkdown({
@@ -1974,7 +1983,7 @@ export function ArchitectureEditor() {
         downloadArchitectureFile(new Blob([exported.markdown], { type: "text/markdown;charset=utf-8" }), exported.filename);
       }
       setPortableActionError(null);
-      setViewState((state) => state.status === "loading" ? state : { ...state, announcement: `Architekt ${format === "json" ? "JSON" : "Markdown"} download started.` });
+      setViewState((state) => state.status === "loading" ? state : { ...state, announcement: `Architekt ${description} download started.` });
     } catch {
       setPortableActionError(`Could not export ${format === "json" ? "JSON" : "Markdown"}. Try again.`);
     }
@@ -2125,10 +2134,10 @@ export function ArchitectureEditor() {
             <span>Add</span>
           </button>
           <div aria-label="History controls" className="workbench-history" role="group">
-            <button aria-label="Undo" className="workbench-command" disabled={!undoIsAvailable} onClick={() => navigateHistory("undo")} type="button">
+            <button aria-label="Undo" title="Undo" className="workbench-command" disabled={!undoIsAvailable} onClick={() => navigateHistory("undo")} type="button">
               <Undo2 aria-hidden="true" className="size-4" /><span>Undo</span>
             </button>
-            <button aria-label="Redo" className="workbench-command" disabled={!redoIsAvailable} onClick={() => navigateHistory("redo")} type="button">
+            <button aria-label="Redo" title="Redo" className="workbench-command" disabled={!redoIsAvailable} onClick={() => navigateHistory("redo")} type="button">
               <Redo2 aria-hidden="true" className="size-4" /><span>Redo</span>
             </button>
           </div>
@@ -2145,8 +2154,8 @@ export function ArchitectureEditor() {
           <button aria-expanded={dockView === "review"} aria-controls={dockView === "review" ? "workbench-utility-dock" : undefined} aria-pressed={dockView === "review"} className="workbench-command" onClick={() => openDock("review")} ref={reviewToggleRef} type="button">
             <ClipboardList aria-hidden="true" className="size-4" /><span>Review</span>
           </button>
-          <button aria-expanded={dockView === "ai"} aria-controls={dockView === "ai" ? "workbench-utility-dock" : undefined} aria-pressed={dockView === "ai"} className="workbench-command workbench-command--generate" onClick={() => openDock("ai")} ref={generationToggleRef} type="button">
-            <Sparkles aria-hidden="true" className="size-4" /><span>Generate architecture</span>
+          <button aria-label="Generate architecture" aria-expanded={dockView === "ai"} aria-controls={dockView === "ai" ? "workbench-utility-dock" : undefined} aria-pressed={dockView === "ai"} className="workbench-command workbench-command--generate" onClick={() => openDock("ai")} ref={generationToggleRef} type="button">
+            <Sparkles aria-hidden="true" className="size-4" /><span>Generate<span className="workbench-command-detail"> architecture</span></span>
           </button>
         </div>
       </header>
@@ -2422,7 +2431,7 @@ export function ArchitectureEditor() {
                             value={renameDraft.name}
                           />
                           <button
-                            className="h-8 rounded-md bg-accent px-2 text-xs font-semibold text-surface transition-colors hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:cursor-default disabled:bg-surface-subtle disabled:text-text-muted disabled:hover:bg-surface-subtle"
+                            className="h-8 rounded-md bg-accent px-2 text-xs font-semibold text-on-accent enabled:hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring disabled:cursor-default disabled:bg-surface-subtle disabled:text-text-secondary"
                             disabled={renameDraft.name.trim().length === 0}
                             type="submit"
                           >

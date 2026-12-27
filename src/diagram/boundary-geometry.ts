@@ -1,6 +1,6 @@
 import type { ArchitectureBoundary } from "../domain/architecture-boundary";
 import type { ArchitectureGraph } from "../domain/architecture-graph";
-import type { BoundaryId, ComponentId } from "../domain/identifiers";
+import type { BoundaryId } from "../domain/identifiers";
 import type { DiagramNodePositions } from "./diagram-layout";
 import { resolveDiagramNodeSize, type DiagramNodeSizes } from "./diagram-node-size";
 

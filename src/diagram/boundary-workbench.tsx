@@ -13,7 +13,7 @@ type CreationProps = Readonly<{
 }>;
 
 const fieldClass = "h-9 min-w-0 w-full rounded-sm border border-border bg-surface px-2 text-sm text-text-primary outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-focus-ring";
-const actionClass = "h-9 rounded-sm bg-accent px-3 text-sm font-semibold text-surface hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:cursor-default disabled:bg-surface-subtle disabled:text-text-muted";
+const actionClass = "h-9 rounded-sm bg-accent px-3 text-sm font-semibold text-on-accent enabled:hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring disabled:cursor-default disabled:bg-surface-subtle disabled:text-text-secondary";
 const quietButtonClass = "h-8 rounded-sm px-2 text-sm text-text-secondary hover:bg-chrome-hover hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:opacity-50";
 
 export function getBoundaryDisplayName(boundary: ArchitectureBoundary, boundaries: readonly ArchitectureBoundary[]): string {

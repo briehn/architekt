@@ -2,7 +2,18 @@
 
 This runbook covers the approved Vercel + Upstash-compatible Redis release target. It is an operator procedure, not evidence that the public release has passed acceptance. The current gate is tracked in [TODO.md](../TODO.md). The [paid-AI command reference](paid-ai-operator.md) describes each CLI action.
 
-## Services and isolation
+## Candidate publication and the AI-disabled editor
+
+1. After separate publication approval, review the candidate diff and publish only the accepted files. Record the immutable commit and fresh CI run. Require passing checks through branch protection or restrict promotion to the reviewed, verified SHA. Check the production and development audits against that lockfile. Record a skipped Redis job explicitly.
+2. For R1, obtain deployment authorization and verify the target Vercel team, project, repository, production branch, origin and rollback destination before linking. Check inherited settings in both Preview and Production. Leave provider, Redis and paid-AI secrets absent in both environments. Do not provision a paid service for this release.
+3. Test Preview first, then the approved Production deployment. Use a fresh anonymous session at each direct HTTPS URL. Verify manual edits, reload, recovery, Undo, Fit, narrow screens, keyboard navigation, Analysis and actual JSON, Markdown and PNG downloads. Reimport JSON. Check that paid access is unavailable and no provider request occurs. Record browser, URL, deployment ID, SHA and sanitized results.
+4. Rehearse rollback to the previous verified AI-disabled deployment and repeat anonymous checks. For a first deployment with no safe predecessor, withhold promotion or remove public routing with authorization. Use the local [prepared walkthrough](demo/demo-script.md) as fallback. Hold release on data loss, unexpected access or failed recovery.
+
+## R2 • Separately authorized paid AI
+
+Keep funded AI disabled until the [reservation blocker](paid-ai-operator.md) is resolved and tested. The following steps apply only to this later gate.
+
+### Services and isolation
 
 - Connect the GitHub repository to a Vercel project and choose a production HTTPS origin. Keep preview AI disabled unless it has a separate exact HTTPS origin, Redis database, and credentials.
 - Provide an Upstash-compatible managed Redis REST endpoint and write token. Use a dedicated production database; use a disposable, separately credentialed database for the atomic integration suite. The app adds `production`, `preview`, or `development` to its configured key prefix, but that prefix is not a substitute for separate database credentials.
@@ -20,7 +31,7 @@ Configure these **server-only** Vercel Production variables through Project Sett
 
 Vercel supplies `VERCEL=1` and `VERCEL_ENV=production` to its production functions. The app fails closed if required configuration, the exact-origin list, Redis, or the authoritative switch state is absent or invalid. `ARCHITEKT_PAID_AI_LOCAL_CLIENT_IP` is development-only. See [.env.example](../.env.example) for the variable names and [ARCHITECTURE.md](../ARCHITECTURE.md) for default limits and settlement semantics.
 
-## Safe first deployment
+### First protected deployment
 
 1. Link the local repository to the intended Vercel project or import it through the dashboard; verify the GitHub branch and production domain before deploying. [Vercel's CLI deployment guide](https://vercel.com/docs/projects/deploy-from-cli) documents linking and production deployment. Do not assume a preview URL is the production origin.
 2. Create/configure the production Redis database and server-only Vercel variables. Verify the named variables and their Production/Preview scopes without printing values. Redeploy after environment changes.
@@ -31,7 +42,7 @@ Vercel supplies `VERCEL=1` and `VERCEL_ENV=production` to its production functio
 
 The Vercel CLI can list configured variable **names** with `vercel env ls`; its [environment-variable guide](https://vercel.com/docs/cli/env) also describes running a command with environment variables injected without writing a local file. Check the selected project/environment before every operator command.
 
-## Release acceptance record
+### Protected release acceptance record
 
 Record actual URL, deployment identifier, browser versions, latency observations, and safe outcomes in a dated evaluation file. Do not mark [TODO.md](../TODO.md) complete until the deployed gates pass:
 
