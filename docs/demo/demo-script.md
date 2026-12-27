@@ -9,7 +9,7 @@ Open the [live workbench](https://architekt-theta.vercel.app/). The public demo 
 1. **0–10 seconds.** Choose **Explore an example**. If a saved document opens, use **Examples** → **Open practice copy**. The URL shortener is temporary. Your saved workspace stays separate.
 2. **10–25 seconds.** Ask whether a redirect should wait for click reporting. Choose **Queue the click for later**. Select **Redirect Cache** and **URL Database** in the guide. A cache miss adds a database read.
 3. **25–40 seconds.** Select **Click Events** and **Analytics Worker**. The service hands off the click so the report can update later. Choose **Remove reporting link**. The lookup still has both dependencies, but the queue has lost its input. Choose **Undo removal**.
-4. **40–60 seconds.** Select **Link Service** on the canvas. Its inspector explains the component and lists incoming and outgoing connections. Inspect the link to **Click Events**, then use **Focus** and **Fit view**. The guide describes a design decision. The diagram shows modeled connections, without simulating a request.
+4. **40–60 seconds.** Choose **Fit view** to bring the whole drawing back into view. Select **Link Service** on the canvas. Its inspector explains the component and lists incoming and outgoing connections. Inspect the link to **Click Events**, then use **Focus** and **Fit view**. The guide describes a design decision. The diagram shows modeled connections, without simulating a request.
 
 ![The URL-shortener practice copy in dark mode with the guide explaining a cache miss and queued reporting](../screenshots/guided-example.png)
 
