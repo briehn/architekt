@@ -44,7 +44,7 @@ const finish: OperationStep[] = [
     explanation: "The worker can process a queued event independently of the redirect. Delivery and timing are unknown.",
   },
   {
-    title: "Update the report", phase: "background",
+    title: "Update the report", phase: "background", dataAction: "write",
     link: link("worker-reports", worker, reports, "data-access"),
     explanation: "The worker writes the click to the reporting database. Reports can lag behind redirects.",
   },
@@ -66,7 +66,7 @@ export const resolveShortLink: RequestOperation = {
     { id: "hit", label: "Cache hit", steps: [
       ...start,
       {
-        title: "Find a cached destination", phase: "request", link: lookup,
+        title: "Find a cached destination", phase: "request", link: lookup, dataAction: "cache-hit",
         explanation: "The service finds the destination in the cache. It can skip the URL database entirely.",
       },
       ...finish,
@@ -74,11 +74,11 @@ export const resolveShortLink: RequestOperation = {
     { id: "miss", label: "Cache miss", steps: [
       ...start,
       {
-        title: "Check the cache", phase: "request", link: lookup,
+        title: "Check the cache", phase: "request", link: lookup, dataAction: "cache-miss",
         explanation: "The cache has no destination for this code. In this example the service checks the URL database next.",
       },
       {
-        title: "Read the destination", phase: "request",
+        title: "Read the destination", phase: "request", dataAction: "read",
         link: link("links-urls", service, database, "data-access"),
         explanation: "The service reads the mapping from the URL database. Whether it also fills the cache is unknown.",
       },

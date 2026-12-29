@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
-import { ArrowLeft, ArrowRight, Check, Focus, MoveRight, RotateCcw, Route } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChartNoAxesCombined, Check, Focus, MoveRight, RotateCcw, Route } from "lucide-react";
 import type { ArchitectureGraph } from "../domain/architecture-graph";
 import type { ComponentId, ConnectionId } from "../domain/identifiers";
 import { stepComponents, type PathResolution, type RequestOperation } from "../domain/request-operation";
@@ -14,7 +14,7 @@ export function RequestMenu({ operations, onStart }: {
 }) {
   return <section className="lesson">
     <h3>Follow a request</h3>
-    <p>Choose an operation to see how this example works, one step at a time.</p>
+    <p>Choose an operation to follow one request or open Workload to estimate traffic.</p>
     {operations.map(operation => <button key={operation.name} className="object-row request-choice" type="button"
       onClick={() => onStart(operation)}>
       <span>{operation.name}<small>{operation.description}</small></span>
@@ -41,9 +41,11 @@ type Props = {
   onComponent(id: ComponentId): void;
   onConnection(id: ConnectionId): void;
   onExit(): void;
+  onWorkload(): void;
+  hasWorkload: boolean;
 };
 
-export function RequestPanel({ graph, current, resolution, name, onChange, onFocus, onComponent, onConnection, onExit }: Props) {
+export function RequestPanel({ graph, current, resolution, name, onChange, onFocus, onComponent, onConnection, onExit, onWorkload, hasWorkload }: Props) {
   const { operation, choice, index, temporary } = current;
   const root = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -64,7 +66,12 @@ export function RequestPanel({ graph, current, resolution, name, onChange, onFoc
   }
 
   return <section ref={root} className="request-view">
-    <h3 tabIndex={-1} ref={heading}>{operation.name}</h3>
+    <div className="workload-pair">
+      <h3 tabIndex={-1} ref={heading}>{operation.name}</h3>
+      <button className="tool" type="button" onClick={onWorkload}>
+        <ChartNoAxesCombined size={16} aria-hidden="true"/>Workload
+      </button>
+    </div>
     {temporary && <p>{operation.description}</p>}
     {operation.paths.length > 1 && <div className="path-choices" role="group" aria-label="Choose a path">
       {operation.paths.map(path => <button className="tool" type="button" key={path.id}
@@ -109,6 +116,7 @@ export function RequestPanel({ graph, current, resolution, name, onChange, onFoc
       </div>
       {temporary && end && (candidates.length ? <label className="path-extend">
         Add a link from {name(end)}
+        {hasWorkload && <span>Extending this path clears its workload.</span>}
         <select className="structure-search" value="" onChange={event => {
           const next = appendLink(graph, current, event.target.value);
           if (next !== current) {

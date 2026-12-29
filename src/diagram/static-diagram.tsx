@@ -3,7 +3,9 @@
 import { FrameDrawing, type FrameRequest } from "./frame-drawing";
 import { Minus, Plus } from "lucide-react";
 import type { PathEmphasis } from "../application/request-exploration";
-import { planWires } from "./wire-layout";
+import { placeRates, planWires } from "./wire-layout";
+import type { Traffic } from "../domain/workload";
+import { formatRate } from "./workload-draft";
 import { useEffect, useMemo, useRef, type CSSProperties } from "react";
 import {
   Background,
@@ -87,6 +89,25 @@ export function consumeFitViewRequest(
   return requestId;
 }
 
+function compactRate(value: number) {
+  if (value === 0) return "0";
+  if (value >= 1000000 || value < 0.001) return value.toExponential(2).replace("+", "");
+  if (Number.isInteger(value)) return String(value);
+  return String(Number(value.toPrecision(3)));
+}
+
+function TrafficLegend({ forward, traffic }: { forward: boolean; traffic: Traffic }) {
+  const tiny = useStore(state => state.transform[2] < 0.5);
+  const read = [...traffic.connections.values()].find(i => i.role === "reads");
+  return <Panel position="top-left" className="traffic-legend" data-tiny={tiny || undefined}>
+    <strong>{forward ? "Modeled forward B/s" : <>
+      Modeled {formatRate(traffic.arrivalsPerSecond)} arrivals/s
+      {read && ` · ${formatRate(read.perSecond)} reads/s`}
+    </>}</strong>
+    <span>{tiny ? "Zoom in or inspect for rates" : "Thicker = higher rate · ? unknown"}</span>
+  </Panel>;
+}
+
 function ZoomTools({ cancel }: { cancel?(): void }) {
   const flow = useReactFlow();
   const zoom = useStore(state => Math.round(state.transform[2] * 100));
@@ -131,6 +152,8 @@ type StaticDiagramProps = {
   onClearInspection?(): void;
   selectedConnectionId?: ConnectionId | null;
   emphasis?: PathEmphasis;
+  traffic?: Traffic;
+  metric?: "rate" | "forward";
   selectedBoundaryId?: BoundaryId | null;
   selectedComponentIds?: ReadonlySet<ComponentId>;
   onSelectedNodesDelete?(componentIds: readonly ComponentId[]): void;
@@ -216,6 +239,7 @@ export function StaticDiagram({
   edges,
   boundaryNodes = [],
   emphasis,
+  traffic, metric = "rate",
   onInspectComponent, onInspectConnection, onInspectBoundary, onClearInspection, selectedConnectionId,
   selectedBoundaryId = null,
   selectedComponentIds = new Set(),
@@ -322,28 +346,55 @@ export function StaticDiagram({
     withReciprocalEdgeTypes(withArchitectureEdgePresentation(withAdaptiveEdgeAnchors(edges, nodes), nodes)),
     nodes, boundaryNodes,
   ), [edges, nodes, boundaryNodes]);
+  const overlay = useMemo(() => {
+    if (!traffic) return;
+    const values = new Map<ConnectionId, number | null>();
+    for (const [id, item] of traffic.connections) {
+      values.set(id, metric === "rate" ? item.perSecond : item.forward?.bytesPerSecond ?? null);
+    }
+    const maximum = Math.max(0, ...[...values.values()].map(v => v ?? 0));
+    for (const id of traffic.background.keys()) values.set(id, null);
+    const priority = (edge: ArchitectureFlowEdge) => edge.id === selectedConnectionId ? 3 :
+      selectedComponentIds.has(edge.source as ComponentId) || selectedComponentIds.has(edge.target as ComponentId) ? 2 :
+        values.get(edge.id as ConnectionId) !== null ? 1 : 0;
+    const positions = placeRates(wires.filter(e => values.has(e.id as ConnectionId))
+      .sort((a, b) => priority(b) - priority(a)).map(e => e.data.wire));
+    return { values, maximum, positions };
+  }, [traffic, metric, wires, selectedComponentIds, selectedConnectionId]);
   const architektEdges = useMemo(() => wires.map(edge => {
     const incident = !emphasis && (selectedComponentIds.has(edge.source as ComponentId) || selectedComponentIds.has(edge.target as ComponentId));
     const state = emphasis?.links.get(edge.id as ConnectionId);
     const active = state === "current";
     const selected = edge.id === selectedConnectionId;
     const priority = active || (!emphasis && selected);
-    const detour = state && edge.data.wire.detour;
+    const value = overlay?.values.get(edge.id as ConnectionId);
+    const modeled = value !== undefined;
+    const detour = state || modeled ? edge.data.wire.detour : undefined;
+    const slot = overlay?.positions.get(edge.data.wire);
+    const unit = metric === "forward" ? " B/s" : "/s";
+    const text = value == null ? "?" : compactRate(value) + unit;
+    const strength = overlay?.maximum && value ? value / overlay.maximum : 0;
     return {
       ...edge, selected, selectable: false, deletable: false,
-      ...(detour && { data: { ...edge.data, wire: { ...edge.data.wire, ...detour } } }),
+      ...((detour || modeled) && { data: { ...edge.data, wire: { ...edge.data.wire,
+        ...(detour || {}), ...(slot && { rateLabel: { ...slot, text } }) } } }),
+      ...(modeled && {
+        ariaLabel: `${edge.ariaLabel}. Modeled ${metric === "forward" ? "forward bytes" : "interactions"} per second · ${value === null ? "unknown" : formatRate(value)}`,
+        style: { ...edge.style, strokeWidth: 1.6 + strength * 3.4 },
+      }),
       className: [
         incident && "incident", (detour ?? edge.data.wire).crowded && "crowded", priority && "wire-priority",
         emphasis && `path-${state ?? "other"}`,
+        overlay && (modeled ? value === null ? "rate-unknown" : value === 0 ? "rate-zero" : "rate-known" : "rate-other"),
       ].filter(Boolean).join(" "),
-      ...(active && typeof edge.markerEnd === "object" ? {
+      ...((active || modeled) && typeof edge.markerEnd === "object" ? {
         markerEnd: { ...edge.markerEnd, color: "var(--accent-ink)", markerUnits: "userSpaceOnUse", width: 31, height: 31 },
       } : {}),
     };
-  }), [wires, selectedConnectionId, selectedComponentIds, emphasis]);
+  }), [wires, selectedConnectionId, selectedComponentIds, emphasis, overlay, metric]);
 
   return (
-    <div ref={pane} data-path-phase={emphasis?.phase} className="architekt-diagram h-full min-h-0 w-full"
+    <div ref={pane} data-path-phase={emphasis?.phase} data-traffic={overlay && metric} className="architekt-diagram h-full min-h-0 w-full"
       onKeyDownCapture={event => {
         if (event.key !== "Enter" || !(event.target instanceof Element)) return;
         const target = event.target;
@@ -449,6 +500,7 @@ export function StaticDiagram({
       >
         {frameRequest && finishFrame && <FrameDrawing nodes={[...interactiveBoundaryNodes, ...architektNodes]} pane={pane} request={frameRequest} finish={finishFrame} />}
         {nodes.length > 0 && <ZoomTools cancel={finishFrame} />}
+        {traffic && <TrafficLegend forward={metric === "forward"} traffic={traffic}/>}
         <FitViewRequest requestId={fitViewRequestId} />
         <Background
           variant={BackgroundVariant.Dots}

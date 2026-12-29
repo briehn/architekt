@@ -14,6 +14,8 @@ export type Wire = {
   labelY: number;
   caption: Point & { text: string };
   crowded: boolean;
+  rateSlots: Point[];
+  rateLabel?: Point & { text: string };
   detour?: { path: string; caption: Point & { text: string }; crowded: boolean };
 };
 
@@ -111,6 +113,7 @@ export function planWires(edges: readonly ArchitectureFlowEdge[], nodes: readonl
     });
   }
   const captionsReserved = [...reserved];
+  const rateObstacles = [...reserved];
   return pairs.map(({ edge, start, end }) => {
     const params = {
       sourceX: start.x, sourceY: start.y, sourcePosition: start.side,
@@ -149,12 +152,37 @@ export function planWires(edges: readonly ArchitectureFlowEdge[], nodes: readonl
     const wire: Wire = {
       path, labelX: slot ? slot.x + width / 2 : x, labelY: slot ? slot.y + 12 : y,
       caption: { text, x: candidate ? candidate.x + w / 2 : x, y: candidate ? candidate.y + 12 : y },
-      crowded: Boolean(text && !candidate),
+      crowded: Boolean(text && !candidate), rateSlots: [],
     };
     if (horizontalEnds && !reciprocal && Math.abs(start.x - end.x) >= 240) {
       wire.detour = horizontalDetour(start, end, bend.centerX ?? (start.x + end.x) / 2,
         obstacles.filter(box => box !== boxes.get(edge.source) && box !== boxes.get(edge.target)), text);
     }
+    // Use fixed slots so editing a value cannot move a label or reroute a wire.
+    // Reserve both ports, including space for the arrowhead.
+    const center = wire.detour?.caption ?? { x, y };
+    const shifts = wire.detour || reciprocal ? [[0, 0]] : across
+      ? [[0, -26], [0, 26], [0, -44], [0, 44]]
+      : [[52, 0], [-52, 0], [0, 0], [0, -28], [0, 28]];
+    wire.rateSlots = shifts.map(([dx, dy]) => ({ x: center.x + dx, y: center.y + dy }))
+      .filter(point => !rateObstacles.some(box => intersects(rateBox(point), box)));
     return { ...edge, type: edge.type ?? "wire", data: { ...edge.data, wire } };
   });
+}
+
+function rateBox(point: Point): Box {
+  return { x: point.x - 42, y: point.y - 16, width: 84, height: 32 };
+}
+
+export function placeRates(priorityOrder: readonly Wire[]) {
+  const occupied: Box[] = [];
+  const positions = new Map<Wire, Point>();
+  for (const wire of priorityOrder) {
+    const point = wire.rateSlots.find(p => !occupied.some(box => intersects(rateBox(p), box)));
+    if (point) {
+      occupied.push(rateBox(point));
+      positions.set(wire, point);
+    }
+  }
+  return positions;
 }

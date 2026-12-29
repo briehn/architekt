@@ -55,6 +55,7 @@ export function ReciprocalArchitectureEdge({
   });
 
   const caption = data?.wire?.caption;
+  const rate = data?.wire?.rateLabel;
   return <>
     {data?.wire && <path d={path} className="wire-clearance" fill="none" stroke="none" pointerEvents="none" aria-hidden="true"/>}
     <BaseEdge
@@ -72,5 +73,10 @@ export function ReciprocalArchitectureEdge({
     />
     {caption?.text && <text className="wire-caption" x={caption.x} y={caption.y}
       textAnchor="middle" dominantBaseline="central" aria-hidden="true">{caption.text}</text>}
+    {rate && <g className="wire-rate" transform={`translate(${rate.x} ${rate.y})`} aria-hidden="true">
+      <rect x="-39" y="-13" width="78" height="26" rx="4"/>
+      <text textAnchor="middle" dominantBaseline="central"
+        textLength={rate.text.length > 8 ? 70 : undefined} lengthAdjust="spacingAndGlyphs">{rate.text}</text>
+    </g>}
   </>;
 }
