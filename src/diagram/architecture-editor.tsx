@@ -17,6 +17,10 @@ import { resolveOperationPath, stepComponents, supportsRequestLink } from "../do
 import { pathEmphasis, startExploration, startTemporaryPath, type Exploration } from "../application/request-exploration";
 import { resolveShortLink } from "../application/resolve-short-link";
 import { PathAction, RequestMenu, RequestPanel } from "./request-panel";
+import { calculateWorkload } from "../domain/workload";
+import { newDraft, workloadInputs, type WorkloadDraft } from "./workload-draft";
+import { WorkloadPanel } from "./workload-panel";
+import { WorkloadInspection } from "./workload-results";
 import { Brand, GettingStarted, Lesson, loadPracticeDocument, practiceChanged } from "./practice";
 import { ComponentMark } from "./component-mark";
 import { Inspector } from "./object-inspector";
@@ -670,6 +674,11 @@ export function ArchitectureEditor() {
   const [selectedConnectionId, setSelectedConnectionId] = useState<ConnectionId | null>(null);
   const [query, setQuery] = useState("");
   const [exploration, setExploration] = useState<Exploration | null>(null);
+  const [workload, setWorkload] = useState<WorkloadDraft | null>(null);
+  const [inspectingTraffic, setInspectingTraffic] = useState(false);
+  // All replacement/exit paths clear exploration. Extending a temporary
+  // path also creates a new operation, even if it shares some link IDs.
+  if (workload && exploration?.operation !== workload.operation) setWorkload(null);
   const requestsToggleRef = useRef<HTMLButtonElement | null>(null);
   // Imports may reuse every ID. Remember replacement transitions weakly
   // so Undo/Redo cannot bind a new temporary path to the old document.
@@ -1037,6 +1046,12 @@ export function ArchitectureEditor() {
     (exploration?.temporary ? structureToggleRef : requestsToggleRef).current?.focus();
   }, [exploration]);
 
+  const closeRequests = useCallback(() => {
+    if (!workload) return exitExploration();
+    setDockView(null);
+    requestsToggleRef.current?.focus();
+  }, [workload, exitExploration]);
+
   useEffect(() => {
     function closeActiveSheetOnEscape(event: KeyboardEvent) {
       if (event.key !== "Escape" || event.defaultPrevented) return;
@@ -1053,7 +1068,7 @@ export function ArchitectureEditor() {
         setDockView(null);
         setDesignBriefSession(null);
         if (dockView === "requests") {
-          exitExploration();
+          closeRequests();
         } else if (dockView === "boundary-create") {
           creationToggleRef.current?.focus();
         } else {
@@ -1064,7 +1079,7 @@ export function ArchitectureEditor() {
 
     window.addEventListener("keydown", closeActiveSheetOnEscape);
     return () => window.removeEventListener("keydown", closeActiveSheetOnEscape);
-  }, [creationLibraryIsOpen, dockView, confirmDiscardDesignBrief, guardVoiceDockExit, exitExploration]);
+  }, [creationLibraryIsOpen, dockView, confirmDiscardDesignBrief, guardVoiceDockExit, closeRequests]);
 
   const persistEditorState = useCallback(
     (editorStateToSave: ArchitectureEditorState) => {
@@ -1227,8 +1242,11 @@ export function ArchitectureEditor() {
   const resolution = useMemo(() => activeGraph && exploration
     ? resolveOperationPath(activeGraph, exploration.operation, exploration.choice) : null,
     [activeGraph, exploration]);
-  const emphasis = useMemo(() => exploration && resolution?.ok && dockView === "requests"
-    ? pathEmphasis(resolution.path, exploration.index) : undefined, [exploration, resolution, dockView]);
+  const emphasis = useMemo(() => exploration && resolution?.ok && dockView === "requests" && !workload?.visible
+    ? pathEmphasis(resolution.path, exploration.index) : undefined, [exploration, resolution, dockView, workload?.visible]);
+  const showTraffic = dockView === "requests" || (dockView === "inspect" && inspectingTraffic);
+  const calculation = useMemo(() => activeGraph && workload?.visible && showTraffic
+    ? calculateWorkload(activeGraph, workload.operation, workloadInputs(workload)) : null, [activeGraph, workload, showTraffic]);
   const drawing = useMemo(() => {
     if (!currentDocument) return null;
     const { graph, nodePositions, nodeMeasurements } = currentDocument;
@@ -1979,6 +1997,7 @@ export function ArchitectureEditor() {
 
   function startInspection() {
     if (boundaryEditDisabled || protectPanel) return false;
+    setInspectingTraffic(!!calculation);
     setDesignBriefSession(null);
     setSelectedBoundaryId(null);
     setCreationLibraryIsOpen(false);
@@ -2204,12 +2223,12 @@ export function ArchitectureEditor() {
     setPortableActionError(null);
     if (view === "ai" || view === "review") void aiAccess.refresh();
     if (dockView === view) {
-      if (view === "requests") return exitExploration();
+      if (view === "requests") return closeRequests();
       setDockView(null);
       setDesignBriefSession(null);
       return;
     }
-    if (view === "requests" && exploration) showStep(exploration);
+    if (view === "requests" && exploration && !workload?.visible) showStep(exploration);
     setDesignBriefSession(view === "design-brief" ? createDesignBriefSession(editorState.designContext) : null);
     setDockView(view);
   }
@@ -2260,7 +2279,7 @@ export function ArchitectureEditor() {
   function closeDock() {
     if (!guardVoiceDockExit()) return;
     if (!confirmDiscardDesignBrief()) return;
-    if (dockView === "requests") return exitExploration();
+    if (dockView === "requests") return closeRequests();
     const closingView = dockView;
     setDockView(null);
     setDesignBriefSession(null);
@@ -2676,8 +2695,19 @@ export function ArchitectureEditor() {
                   onVoiceDiscard={() => { voiceControllerRef.current?.discard(); }}
                 />
               ) : null}
-              {dockView === "requests" && (exploration && resolution
+              {dockView === "requests" && (exploration && workload && calculation
+                ? <WorkloadPanel draft={workload} result={calculation} name={displayName}
+                    onChange={setWorkload} onConnection={inspectConnection} onComponent={inspectComponent}
+                    onBack={() => { setWorkload({ ...workload, visible: false }); showStep(exploration); }}
+                    onExit={exitExploration}/>
+                : exploration && resolution
                 ? <RequestPanel current={exploration} resolution={resolution} graph={editorState.graph}
+                    hasWorkload={!!workload}
+                    onWorkload={() => {
+                      setWorkload(workload ? { ...workload, visible: true } : newDraft(exploration.operation));
+                      const ids = new Set(exploration.operation.paths.flatMap(p => p.steps.flatMap(stepComponents)));
+                      if ([...ids].every(id => componentNamesById.has(id))) setFrameRequest({ ...editorState, ids: [...ids] });
+                    }}
                     name={displayName} onChange={showStep} onExit={exitExploration}
                     onFocus={ids => setFrameRequest({ ...editorState, ids })}
                     onComponent={inspectComponent} onConnection={inspectConnection}/>
@@ -2795,7 +2825,11 @@ export function ArchitectureEditor() {
                   id: createConnectionId(), kind: "generic", sourceComponentId, targetComponentId,
                 }, true)}
               >
-                {exploration ? <PathAction resume onClick={() => openDock("requests")}/> :
+                {calculation ? <WorkloadInspection result={calculation} name={displayName}
+                    component={inspectedComponent?.id} connection={inspectedRow?.connection.id}
+                    onReturn={() => openDock("requests")}/> :
+                  workload?.visible ? <button className="tool" type="button" onClick={() => openDock("requests")}>Back to workload</button> :
+                  exploration ? <PathAction resume onClick={() => openDock("requests")}/> :
                   !practice && inspectedRow && (supportsRequestLink(inspectedRow.connection)
                     ? <PathAction resume={false} onClick={() => {
                         const path = startTemporaryPath(editorState.graph, inspectedRow.connection.id);
@@ -2873,6 +2907,8 @@ export function ArchitectureEditor() {
         <StaticDiagram
           key={practice ? "practice" : "workspace"}
           emphasis={pngPreparing ? undefined : emphasis}
+          traffic={!pngPreparing && workload?.overlay && calculation?.ok ? calculation.traffic : undefined}
+          metric={workload?.metric}
           onInspectComponent={protectPanel ? undefined : inspectComponent}
           onInspectConnection={protectPanel ? undefined : inspectConnection}
           onInspectBoundary={protectPanel ? undefined : openBoundaryDetails}

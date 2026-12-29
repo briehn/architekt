@@ -9,7 +9,13 @@ export type OperationStep = Readonly<{
   explanation: string;
   phase: "request" | "handoff" | "background" | "unspecified";
 } & (
-  | { link: Readonly<ArchitectureConnection>; at?: never }
+  | {
+      link: Readonly<ArchitectureConnection>;
+      at?: never;
+      // A listed interaction occurs once unless the author specifies more.
+      times?: number;
+      dataAction?: "cache-hit" | "cache-miss" | "read" | "write";
+    }
   | { at: ComponentId; link?: never }
 )>;
 

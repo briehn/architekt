@@ -24,9 +24,24 @@ Select an endpoint or **Inspect** to examine the underlying object, then **Back 
 
 In a regular workspace, inspect a Request/response, Data access or Async messaging link and choose **Start temporary path**. Pick each next destination explicitly, up to 12 distinct directed links. Paths track IDs, endpoints and link types. Renames and moves preserve them. Deleting a referenced link makes the path unavailable. Undo can restore it, but creating a lookalike gives it a different ID.
 
-Closing Requests, switching documents or reloading discards the path. Exploring leaves the document, history and exports unchanged. The example’s authored alternatives belong to practice, even if you import its JSON. [See how request paths work](ARCHITECTURE.md#request-lifecycle-visualization).
+In the public M2 release, closing Requests, switching documents or reloading discards the path. Exploring leaves the document, history and exports unchanged. The example’s authored alternatives belong to practice, even if you import its JSON. [See how request paths work](ARCHITECTURE.md#request-lifecycle-visualization).
 
-Architekt illustrates modeled behavior. It runs no requests through your design and makes no claims about delivery or measured traffic. Persistent operation authoring, workload calculations, capacity analysis, latency modeling and simulation are future work.
+### Estimate traffic locally
+
+M3 is available in this local implementation only. Open **Requests → Resolve a short URL → Workload** in practice. Choose **Use example** to accept the illustrative inputs, or enter your own. All calculations run locally. Nothing sends traffic through your design.
+
+| Demand source | Assumption | Expected arrivals |
+| --- | --- | --- |
+| Registered users | 1,000 users × 20% active daily × 10 redirects per active user | 2,000/day, about 0.02315/s on average |
+| Daily active users | 200 active users × 10 redirects each day | The same daily average |
+| Concurrent users | 1,000 sessions, each starting a redirect every 5 seconds | 200/s, independent of response time |
+| Direct rate | Enter 100 redirects/s | 100/s |
+
+Try **Direct rate → Use example**. Each successful redirect makes one lookup and offers one click event. All redirects succeed in this illustration. At 80% hits, 20 misses per second each need one database read. **Try 95% hits** cuts expected reads to 5/s, a 75% drop. Lookups and offered events both stay at 100/s. Worker processing remains unknown.
+
+Open **Inspect traffic** for a text breakdown or select an arrow or component. **How traffic is calculated** shows the inputs behind each rate. **Model a peak** explicitly multiplies the selected source. A daily average alone says nothing about peaks. In **Payloads & bandwidth**, try a 512 B request and 2,048 B response at 200/s for 102,400 B/s forward and 409,600 B/s back. These are logical payload estimates. A missing size leaves that direction unknown.
+
+On your own diagram, [trace a path](#trace-your-own-path), open **Workload** and confirm one traversal per chosen step. End at the first message offer. The model cannot infer later processing, retries or alternate paths. **Back to request** preserves the workload independently of the step on screen. Turn off **Show traffic** for ordinary wire captions. Once a workload is open, closing the panel pauses it. **Reset** clears inputs. Extending the path, exiting exploration, switching documents or reloading discards the scenario. [Calculation model and limits](ARCHITECTURE.md#traffic-and-workload-modeling)
 
 ### Inspect the structure
 
@@ -72,9 +87,9 @@ I used **TypeScript, Next.js 16, React 19, React Flow, Dagre, and Tailwind CSS 4
 
 ## Validation and evaluation
 
-Automated checks ran on protected Preview, staged Production and the anonymous [public release](https://architekt-theta.vercel.app/). All 54 selected Chrome tests passed on each origin without retries. They covered guided practice, editing, recovery, keyboard and touch interactions, responsive layouts, security headers and actual JSON, Markdown and PNG downloads. Reimport restored the exported document. Edge also reopened a V5 document saved by the previous release and preserved it through a practice session.
+The [M2 release checks](docs/public-demo-runbook.md#m2-release) covered protected Preview, staged Production and the anonymous public origin. All 62 selected Chrome tests passed on each origin without retries. These results cover the public request walkthrough. M3 verification is local.
 
-[Release CI](https://github.com/briehn/architekt/actions/runs/52093741213) passed both dependency audits, type checking, zero-warning lint, 1,303 unit tests, the production build and 89 browser tests. CI used mocked providers and skipped the isolated Redis fixture. Earlier live AI evaluations and physical microphone checks were separate from this release.
+[M2 master CI](https://github.com/briehn/architekt/actions/runs/52103778072) passed both dependency audits, type checking, zero-warning lint, 1,320 unit tests, the production build and 98 browser tests. Earlier live AI evaluations and physical microphone checks were separate from this release.
 
 The dated [generation](docs/evaluations/ai-generation-2026-10-01.md), [Grounded Review](docs/evaluations/grounded-review-2026-10-11.md), [Voice](docs/evaluations/voice-to-architecture-2026-10-03.md), and [Portable Documents](docs/evaluations/portable-documents-2026-10-04.md) reports record the prompts, browser checks, limitations, and model decisions.
 
@@ -86,7 +101,7 @@ Try the [public editor walkthrough](docs/demo/demo-script.md#public-editor-walkt
 
 ## Current status and limits
 
-Switchboard and the R2A response headers are live. Analysis examines the modeled structure. Request tracing, workload modeling and traffic simulation remain future work. Dense drawings can have crossings, obscured lines and small labels at overview zoom. Use **Structure** and **Focus** to inspect a connection.
+Switchboard, the R2A response headers and M2 request exploration are live. Analysis examines the modeled structure. Workload estimates are local pending acceptance. Persistent scenarios, capacity analysis, latency modeling and simulation remain future work. Dense drawings can have crossings, obscured lines and small labels at overview zoom. Use **Structure** and **Focus** to inspect a connection.
 
 The Windows Brave smoke check downloaded the PNG, but a solid white canvas did not return exact white for every pixel. Pixel equality is unverified in Brave. Browser automation and touch emulation leave human usability, physical mobile devices and screen-reader speech untested in this release.
 

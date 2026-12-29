@@ -3,7 +3,7 @@ import type { ComponentId } from "../domain/identifiers";
 import type { ArchitectureFlowNode, ArchitectureFlowEdge } from "./react-flow-adapter";
 import { withAdaptiveEdgeAnchors } from "./adaptive-anchor-renderer";
 import { withReciprocalEdgeTypes } from "./reciprocal-edge-renderer";
-import { planWires } from "./wire-layout";
+import { placeRates, planWires } from "./wire-layout";
 
 function node(id: string, x: number, y: number): ArchitectureFlowNode {
   return { id, position: { x, y }, measured: { width: 184, height: 80 },
@@ -57,5 +57,19 @@ describe("drawing-space routing", () => {
     const [wire] = planWires(edges, [...nodes, node("cover", 205, 0)], []);
     expect(wire).toMatchObject({ source: "a", target: "b", label: "Request/response", data: { wire: { crowded: true } } });
     expect(wire.data.wire.path.length).toBeGreaterThan(0);
+    expect(wire.data.wire.rateSlots).toEqual([]);
+  });
+
+  it("allocates scarce label space by priority and keeps arrow margins", () => {
+    const wire = route([edge("a", "b")])[0].data.wire;
+    const a = { ...wire, rateSlots: wire.rateSlots.slice(0, 1) };
+    const b = { ...a };
+    expect(placeRates([a, b]).has(a)).toBe(true);
+    expect(placeRates([a, b]).has(b)).toBe(false);
+    expect(placeRates([b, a]).has(b)).toBe(true);
+    for (const point of wire.rateSlots) {
+      expect(point.x - 42).toBeGreaterThan(185 + 13);
+      expect(point.x + 42).toBeLessThan(394 - 13);
+    }
   });
 });

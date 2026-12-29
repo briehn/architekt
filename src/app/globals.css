@@ -1104,3 +1104,93 @@ body {
 @container (max-width: 56rem) {
   .brief-action { display: none; }
 }
+
+/* Workload uses the Requests sheet and the same inspection seam. */
+.workload-pair, .workload-field, .workload-size, .workload-check, .workload-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+.workload-pair { flex-wrap: wrap; }
+.workload-view, .workload-inspection {
+  width: 100%;
+  font-size: .8125rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+}
+.workload-view { align-items: stretch; gap: 9px; }
+.workload-view > *, .workload-field > *, .workload-row > * { min-width: 0; }
+.workload-view label { color: var(--text-primary); font-weight: 550; }
+.workload-view .structure-search { font-size: .875rem; font-weight: 500; min-height: 38px; }
+.workload-view select { margin-top: 4px; text-overflow: ellipsis; }
+.workload-view input::placeholder { color: var(--text-muted); opacity: 1; }
+.workload-field input { width: 39%; flex: none; text-align: right; }
+.workload-view small { display: block; color: var(--accent-ink); font-size: .75rem; }
+.workload-branch { display: grid; gap: 5px; padding-top: 9px; border-top: 1px solid var(--border); }
+.workload-branch .tool { color: var(--accent-ink); }
+.workload-options { gap: 4px; }
+.workload-check { justify-content: flex-start; width: auto; min-height: 38px; cursor: pointer; }
+.workload-check input { flex: none; width: 17px; height: 17px; accent-color: var(--accent); }
+.workload-check input:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.workload-problem, .workload-results { padding: 12px; background: var(--surface-subtle); border-radius: 4px; }
+.workload-results, .workload-split, .workload-inspection { display: grid; gap: 6px; grid-template-columns: minmax(0, 1fr); }
+.workload-inspection .tool { justify-self: start; }
+.workload-view strong, .workload-inspection strong { color: var(--text-primary); font-weight: 650; }
+.workload-results > .workload-pair { color: var(--text-primary); font-weight: 600; }
+.workload-results > .workload-pair strong { color: var(--accent-ink); font-size: 1rem; }
+.workload-split { padding-top: 6px; border-top: 1px solid var(--border); }
+.workload-bar { background: var(--diagram-node-border); height: 7px; margin-bottom: 4px; }
+.workload-bar span { display: block; background: var(--accent-ink); height: 100%; }
+.workload-delta { color: var(--accent-ink); font-weight: 600; }
+.workload-view details { border-top: 1px solid var(--border); }
+.workload-view summary { cursor: pointer; color: var(--accent-ink); padding-block: 11px; font-weight: 630; }
+.workload-row { min-height: 40px; padding-block: 7px; text-align: left; border-bottom: 1px solid var(--border); }
+.workload-row svg { flex: none; }
+.workload-row strong { display: block; }
+.workload-row:hover { background: var(--chrome-hover); }
+.workload-size { align-items: flex-end; }
+.workload-size label { min-width: 0; flex: 1; }
+.workload-size select { width: 78px; }
+.workload-payload > :is(label, div, button) { margin-top: 9px; }
+.workload-payload > label:not(.workload-check) { display: block; }
+.workload-breakdown, .workload-bytes { padding-block: 7px; border-top: 1px solid var(--border); }
+.workload-breakdown { margin-top: 7px; }
+.workload-bytes strong { display: block; }
+.workload-view > button { align-self: flex-start; }
+
+/* Only the live canvas gets quantitative captions. The export keeps full kinds. */
+.wire-rate, .workbench-canvas [data-traffic] .wire-caption { display: none; }
+.workbench-canvas [data-traffic] .wire-rate { display: block; }
+.wire-rate rect { fill: var(--accent-soft); stroke: var(--accent-ink); }
+.wire-rate text { font-size: 15px; font-weight: 700; fill: var(--accent-ink); font-variant-numeric: tabular-nums; }
+.workbench-canvas [data-traffic] :is(.rate-known, .rate-zero) .react-flow__edge-path { stroke: var(--accent-ink); }
+.workbench-canvas [data-traffic] .rate-zero .react-flow__edge-path { stroke-dasharray: 3 5; }
+.workbench-canvas [data-traffic] .rate-unknown .react-flow__edge-path { stroke-dasharray: 8 5; }
+.workbench-canvas [data-traffic] .rate-unknown rect { fill: var(--surface); stroke: var(--diagram-line); }
+.workbench-canvas [data-traffic] .rate-unknown text { fill: var(--text-secondary); }
+.workbench-canvas [data-traffic] .selected .wire-rate rect { stroke-width: 3; }
+.workbench-canvas [data-traffic] .rate-other:not(.selected,:focus-visible,:hover) { opacity: .38; }
+.workbench-canvas [data-traffic]:has(.traffic-legend[data-tiny]) .react-flow__edge:not(.selected,:focus-visible,:hover) .wire-rate { display: none; }
+.traffic-legend.react-flow__panel {
+  pointer-events: none;
+  max-width: calc(100% - 20px);
+  overflow-wrap: anywhere;
+  display: grid;
+  padding: 8px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  color: var(--text-secondary);
+  font-size: .8125rem;
+}
+.traffic-legend strong { color: var(--accent-ink); }
+@media (max-width: 1023px) {
+  .workload-view .structure-search { font-size: max(16px, .875rem); min-height: 40px; }
+  .traffic-legend.react-flow__panel { margin: 5px; padding: 4px 8px; font-size: .75rem; }
+}
+@media (max-height: 650px) and (max-width: 1023px) {
+  .traffic-legend span { display: none; }
+}
