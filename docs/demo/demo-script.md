@@ -17,9 +17,16 @@ Open the [live workbench](https://architekt-theta.vercel.app/). The public demo 
 
 - Choose **Focus step**, then **Inspect Async messaging**. Confirm the source and destination. Use **Back to request** to resume at step 7, then **Fit view** to see the whole architecture.
 - Open **Guide** and choose **Remove reporting link**. Return to **Requests**. The missing handoff makes the path unavailable even though the lookup links still exist. **Undo** restores the original link. **Reset** returns to the start of the cache-hit path.
-- The graph describes structure. The example separately defines the operation and its alternatives. The walkthrough runs no traffic and calculates no workload, capacity or latency.
+- The graph describes structure. The example separately defines the operation and its alternatives. Changing the step you inspect leaves the workload probabilities alone.
 
 ![The guide asks whether to wait for reporting and offers a link to explore requests.](../screenshots/guided-example.png)
+
+### Change one workload assumption
+
+1. From **Resolve a short URL**, open **Workload**. Choose **Direct rate → Use example · 80% hits**. Point to the 100/s cache lookup and the 20/s database read.
+2. Keep 100 redirects/s and choose **Try 95% hits**. Ask which arrow changed. The 5% miss share now gives 5 reads/s. Compare the [80% case](../screenshots/workload-80.png) with the [95% case](../screenshots/workload-95.png).
+3. Inspect the link to Click Events. Both paths offer one event per successful redirect, so the offer stays at 100/s. The question mark on the worker link means throughput is unknown. **Back to workload → How traffic is calculated** shows the reasoning.
+4. Use **Back to request** to follow one cache miss. Reopen **Workload** to see that the 95% assumption still holds. These numbers are estimates from the example. No load test runs.
 
 ### Explore and keep a copy
 
