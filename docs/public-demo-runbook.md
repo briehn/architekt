@@ -2,6 +2,18 @@
 
 The [live workbench](https://architekt-theta.vercel.app/) serves the manual editor. Preview and Production have no configured provider, Redis or paid-AI credentials. [Release status](../TODO.md) tracks the separate funded AI gate.
 
+## M3 release
+
+The [live workbench](https://architekt-theta.vercel.app/) serves [`64e7f15`](https://github.com/briehn/architekt/commit/64e7f15239ef14819d8d90c99a8c1ec781a552b2) from [PR #8](https://github.com/briehn/architekt/pull/8). [Master CI](https://github.com/briehn/architekt/actions/runs/52447311848) passed clean installation, both audits, type checking, strict lint, 1,356 unit tests, the build and 114 browser tests. The isolated Redis fixture was skipped.
+
+Protected Preview `dpl_8pJ6AS364XEHy5YRKsUuwfR39Vig` and staged Production `dpl_GV2K6AGrcfwhUSeVpBmAS3KuRMBi` matched all 122 runtime files. The SHA-256 digest of the manifest is `cf472699f395043092422271bacf5d6ca0328330c44e47a1a60c14fdae20e2b1`. Promotion preserved the staged ID. The stable alias and Current deployment matched. Temporary test access was revoked and both unique URLs still required sign-in.
+
+Each origin passed 77 Chrome checks without retries. The [cache comparison](demo/demo-script.md#change-one-workload-assumption) reproduced 20 then 5 reads/s at 100 redirects/s. PNG exports matched byte for byte before and after modeling. Checks covered V1–V5 documents, temporary paths, replacement, recovery and responsive layouts. Separate Edge checks covered older saved data, dense and reciprocal drawings, exports and path limits. See the [browser qualifications](../README.md#current-status-and-limits).
+
+HTTPS and R2A checks passed. AI status remained disabled and non-cacheable. Each of five POST routes rejected all four origin cases with 403. The API granted no cross-origin access. The static shell retained its wildcard origin header without credentials or document content.
+
+**Recovery target at promotion.** M2 `dpl_7s3MkBeqojfHTiFqXtkHX4CdvbtA` was ready and rollback-eligible. Recheck before [recovery](#recovery). Documentation and screenshots are outside the runtime manifest.
+
 ## M2 release
 
 The [public workbench](https://architekt-theta.vercel.app/) serves [`495e8d8`](https://github.com/briehn/architekt/commit/495e8d865b4bd09fe0c40992ac0840ea0b6828cc) from [PR #6](https://github.com/briehn/architekt/pull/6). [Master CI](https://github.com/briehn/architekt/actions/runs/52101278989) passed both audits, type checking, strict lint, 1,320 unit tests, the production build and 98 browser tests. The isolated Redis suite was skipped.
