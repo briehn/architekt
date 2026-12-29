@@ -252,8 +252,10 @@ test("same-ID replacement, history crossings, mocked Apply and recovery reset di
   await expect(page.locator(".react-flow__node-architekt")).toHaveCount(1);
   await press(page, "Undo");
   await expect.poll(async () => JSON.parse((await saved(page))!).graph.components.length).toBe(2);
-  await page.evaluate(k => localStorage.setItem(k, "{invalid"), key);
+  // Seed the new page after the outgoing editor has flushed any pending Undo.
+  await page.addInitScript(k => localStorage.setItem(k, "{invalid"), key);
   await page.reload();
+  await expect(button(page, "Reset saved workspace")).toBeVisible();
   await openFresh();
   page.once("dialog", dialog => dialog.accept());
   await press(page, "Reset saved workspace");
